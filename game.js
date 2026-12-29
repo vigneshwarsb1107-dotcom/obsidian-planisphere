@@ -8,6 +8,9 @@ const ui = {
   position: document.getElementById("position"),
   timer: document.getElementById("timer"),
   countdown: document.getElementById("countdown"),
+  polarityStatus: document.getElementById("polarityStatus"),
+  polarityCharge: document.getElementById("polarityCharge"),
+  bridgeStatus: document.getElementById("bridgeStatus"),
   spin: document.getElementById("spinFill"),
   assemblyLevel: document.getElementById("assemblyLevel"),
   assemblyRings: [
@@ -56,6 +59,7 @@ const player = {
   maxSpeed: 330, accel: 190, brake: 260, turnSpeed: 2.5,
   angleVelocity: 0,
   spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
+  polarity: "negative", polarityCharge: 100,
   nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
 };
 
@@ -66,6 +70,18 @@ const vitricEdges = [
   { x: 390, y: 500, collected: false },
   { x: 520, y: 260, collected: false },
   { x: 985, y: 180, collected: false }
+];
+
+const polarityBlocks = [
+  { x: 575, y: 300, polarity: "positive", collected: false },
+  { x: 1015, y: 485, polarity: "negative", collected: false },
+  { x: 805, y: 195, polarity: "positive", collected: false },
+  { x: 410, y: 540, polarity: "negative", collected: false }
+];
+
+const racingBridges = [
+  { ax: 720, ay: 330, bx: 960, by: 330, required: "positive", unlocked: false },
+  { ax: 720, ay: 470, bx: 960, by: 470, required: "negative", unlocked: false }
 ];
 
 const rivals = [
@@ -96,7 +112,19 @@ function isOnTrack(x, y) {
   const idx = (x - track.cx) / track.innerRX;
   const idy = (y - track.cy) / track.innerRY;
   const inner = idx * idx + idy * idy <= 1;
+  if (!inner && racingBridges.some(bridge => bridge.unlocked && pointToSegmentDistance(x, y, bridge.ax, bridge.ay, bridge.bx, bridge.by) < 18)) {
+    return true;
+  }
   return outer && !inner;
+}
+
+function pointToSegmentDistance(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
 function formatTime(ms) {
@@ -110,8 +138,11 @@ function resetRace() {
   player.x = 170; player.y = H / 2 + 42; player.angle = 0;
   player.speed = 0; player.angleVelocity = 0; player.nitro = 100; player.lap = 1;
   player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
+  player.polarity = "negative"; player.polarityCharge = 100;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
   vitricEdges.forEach(edge => { edge.collected = false; });
+  polarityBlocks.forEach(block => { block.collected = false; });
+  racingBridges.forEach(bridge => { bridge.unlocked = false; });
   starWheel.outer = 42;
   starWheel.middle = -28;
   starWheel.inner = 155;
@@ -248,6 +279,30 @@ function update(dt) {
   });
   player.assembly = Math.min(3, 1 + Math.floor(collectedEdges / 2));
 
+  polarityBlocks.forEach(block => {
+    if (block.collected) return;
+    const dx = player.x - block.x;
+    const dy = player.y - block.y;
+    if (dx * dx + dy * dy < 24 * 24) {
+      block.collected = true;
+      setPolarity(block.polarity);
+      player.polarityCharge = 100;
+      player.nitro = Math.min(100, player.nitro + 15);
+      lapFlash = 1;
+    }
+  });
+
+  racingBridges.forEach(bridge => {
+    if (bridge.unlocked) return;
+    const distance = pointToSegmentDistance(player.x, player.y, bridge.ax, bridge.ay, bridge.bx, bridge.by);
+    if (distance < 24 && player.polarity === bridge.required && player.polarityCharge >= 60) {
+      bridge.unlocked = true;
+      player.polarityCharge = 100;
+      player.spinCharge = Math.min(100, player.spinCharge + 25);
+      shake = 5;
+    }
+  });
+
   const trackAngle = Math.atan2(player.y - track.cy, player.x - track.cx);
   const normalized = (trackAngle + Math.PI * 2) % (Math.PI * 2);
   player.progress = normalized / (Math.PI * 2);
@@ -301,6 +356,11 @@ function normalizeAngle(angle) {
   return ((angle % 360) + 360) % 360;
 }
 
+function setPolarity(polarity) {
+  player.polarity = polarity;
+  player.polarityCharge = Math.min(100, player.polarityCharge + 35);
+}
+
 function wheelOffset(angle) {
   return Math.min(
     normalizeAngle(angle - starWheel.target),
@@ -350,6 +410,16 @@ function updateUI() {
   ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
   ui.nitro.style.width = `${player.nitro}%`;
   ui.spin.style.width = `${player.spinCharge}%`;
+  ui.polarityStatus.textContent = player.polarity === "positive" ? "+" : "−";
+  ui.polarityCharge.style.width = `${player.polarityCharge}%`;
+  ui.polarityCharge.style.background = player.polarity === "positive"
+    ? "linear-gradient(90deg,#ff6238,#ffc277)"
+    : "linear-gradient(90deg,#5daeb2,#cffbf5)";
+  document.querySelectorAll("[data-polarity]").forEach(button => {
+    button.classList.toggle("active", button.dataset.polarity === player.polarity);
+  });
+  const bridgeCount = racingBridges.filter(bridge => bridge.unlocked).length;
+  ui.bridgeStatus.textContent = `${bridgeCount} / ${racingBridges.length} BRIDGES`;
   ui.assemblyLevel.textContent = ["I", "II", "III"][player.assembly - 1];
   ui.assemblyRings.forEach((ring, i) => {
     ring.classList.toggle("active", i < player.assembly);
@@ -366,6 +436,8 @@ function draw() {
 
   drawGround();
   drawTrack();
+  drawRacingBridges();
+  drawPolarityBlocks();
   drawVitricEdges();
   drawObstacles();
   rivals.forEach(r => drawCar(r.x, r.y, r.angle, r.color, false));
@@ -496,6 +568,59 @@ function drawQuarryDetails() {
     ctx.beginPath();
     ctx.moveTo(0, -12); ctx.lineTo(9, 5); ctx.lineTo(2, 12); ctx.lineTo(-8, 3); ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawPolarityBlocks() {
+  polarityBlocks.forEach((block, i) => {
+    if (block.collected) return;
+    ctx.save();
+    ctx.translate(block.x, block.y);
+    ctx.rotate(performance.now() * .002 * (i % 2 ? -1 : 1));
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = block.polarity === "positive" ? "#ff8a45" : "#78d8d3";
+    ctx.fillStyle = block.polarity === "positive" ? "#9d4428" : "#356b70";
+    ctx.strokeStyle = block.polarity === "positive" ? "#ffc18a" : "#b9f5ef";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(-15, -15, 30, 30);
+    ctx.fill();
+    ctx.stroke();
+    ctx.rotate(-performance.now() * .002 * (i % 2 ? -1 : 1));
+    ctx.fillStyle = "#edfafa";
+    ctx.font = '700 22px "Oxanium", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(block.polarity === "positive" ? "+" : "−", 0, 1);
+    ctx.restore();
+  });
+}
+
+function drawRacingBridges() {
+  racingBridges.forEach(bridge => {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineWidth = bridge.unlocked ? 24 : 18;
+    ctx.strokeStyle = bridge.unlocked
+      ? (bridge.required === "positive" ? "#b85a32" : "#3d7b7d")
+      : "#17191a";
+    ctx.shadowColor = bridge.unlocked
+      ? (bridge.required === "positive" ? "#ff8a45" : "#78d8d3")
+      : "transparent";
+    ctx.shadowBlur = bridge.unlocked ? 18 : 0;
+    ctx.beginPath();
+    ctx.moveTo(bridge.ax, bridge.ay);
+    ctx.lineTo(bridge.bx, bridge.by);
+    ctx.stroke();
+
+    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = bridge.unlocked
+      ? (bridge.required === "positive" ? "#ffd3aa" : "#c7fff9")
+      : "#555c5c";
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
   });
 }
@@ -738,12 +863,14 @@ function loop(timestamp) {
 }
 
 window.addEventListener("keydown", e => {
-  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC"].includes(e.code)) e.preventDefault();
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC","KeyR","KeyF"].includes(e.code)) e.preventDefault();
   if (e.code === "KeyZ") starWheel.outer = normalizeAngle(starWheel.outer - 6);
   if (e.code === "KeyX") starWheel.outer = normalizeAngle(starWheel.outer + 6);
   if (e.code === "KeyV") starWheel.inner = normalizeAngle(starWheel.inner - 6);
   if (e.code === "KeyB") starWheel.inner = normalizeAngle(starWheel.inner + 6);
   if (e.code === "KeyC" && !e.repeat) lockStarWheel();
+  if (e.code === "KeyR" && !e.repeat) setPolarity("positive");
+  if (e.code === "KeyF" && !e.repeat) setPolarity("negative");
   keys[e.code] = true;
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
@@ -775,6 +902,9 @@ document.querySelectorAll("[data-wheel]").forEach(button => {
 });
 
 document.getElementById("starLock").addEventListener("click", lockStarWheel);
+document.querySelectorAll("[data-polarity]").forEach(button => {
+  button.addEventListener("click", () => setPolarity(button.dataset.polarity));
+});
 
 document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);

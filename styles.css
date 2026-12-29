@@ -189,6 +189,44 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 }
 .star-wheel-controls .star-lock { border-color: #6faaa8; color: #b7eeea; font-size: 8px; }
 
+.polarity-panel {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 210px;
+  padding: 9px 11px;
+  border-bottom: 2px solid #78abb0;
+  background: rgba(10,12,13,.76);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+.polarity-heading { display: flex; justify-content: space-between; margin-bottom: 7px; }
+.polarity-heading span { color: #9ba8a8; font-size: 8px; letter-spacing: 1.5px; }
+.polarity-heading strong { color: #b8ece8; font: 700 12px "Oxanium", sans-serif; }
+.polarity-options { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 7px; }
+.polarity-options button {
+  height: 30px;
+  border: 1px solid #506164;
+  border-radius: 2px;
+  background: #171c1d;
+  color: #c8d6d5;
+  font: 700 16px "Oxanium", sans-serif;
+  cursor: pointer;
+}
+.polarity-options button[data-polarity="positive"].active {
+  border-color: #ff9a55;
+  color: #ffc08a;
+  box-shadow: 0 0 10px rgba(255,138,69,.35);
+}
+.polarity-options button[data-polarity="negative"].active {
+  border-color: #82d4d0;
+  color: #b7f3ef;
+  box-shadow: 0 0 10px rgba(120,200,197,.35);
+}
+.polarity-core { height: 5px; background: #343d3e; }
+.polarity-core i { display: block; width: 100%; height: 100%; background: #78b7b4; box-shadow: 0 0 8px #78b7b4; transition: background .12s; }
+.bridge-status { margin-top: 6px; color: #91a09f; font-size: 8px; letter-spacing: 1.5px; text-align: right; }
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -256,6 +294,10 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .star-wheel-heading span { font-size: 7px; letter-spacing: 1px; }
   .star-wheel-heading strong { max-width: 58px; text-align: right; font-size: 7px; }
   #starWheel { width: 112px; height: 112px; }
+  .polarity-panel { left: 10px; bottom: 80px; width: 150px; padding: 6px 8px; }
+  .polarity-heading span { font-size: 7px; }
+  .polarity-options { grid-template-columns: 28px 1fr 28px; }
+  .polarity-options button { height: 26px; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {

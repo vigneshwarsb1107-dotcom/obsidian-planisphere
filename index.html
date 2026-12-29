@@ -82,6 +82,19 @@
         </div>
       </div>
 
+      <div class="polarity-panel">
+        <div class="polarity-heading">
+          <span>POLARITY CORE</span>
+          <strong id="polarityStatus">N</strong>
+        </div>
+        <div class="polarity-options">
+          <button data-polarity="positive" aria-label="Set positive polarity">+</button>
+          <div class="polarity-core"><i id="polarityCharge"></i></div>
+          <button data-polarity="negative" aria-label="Set negative polarity">−</button>
+        </div>
+        <div class="bridge-status"><span id="bridgeStatus">0 / 2 BRIDGES</span></div>
+      </div>
+
       <div id="countdown" class="countdown" aria-live="polite"></div>
 
       <div id="startOverlay" class="overlay">
@@ -90,7 +103,7 @@
           <h2>THE QUARRY IS LIVE</h2>
           <p>Outrun the rival drivers through the volcanic glass mine.</p>
           <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
-          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>Z/X</kbd><b>OUTER</b><kbd>V/B</kbd><b>INNER</b><kbd>C</kbd><b>LOCK</b></div>
+          <div class="controls"><kbd>WASD</kbd><b>DRIVE</b><kbd>R/F</kbd><b>POLARITY</b><kbd>Z/X</kbd><b>OUTER</b><kbd>V/B</kbd><b>INNER</b><kbd>C</kbd><b>LOCK</b></div>
         </div>
       </div>
 
