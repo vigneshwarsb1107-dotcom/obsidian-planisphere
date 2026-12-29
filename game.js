@@ -14,6 +14,11 @@ const ui = {
   bridgeStatus: document.getElementById("bridgeStatus"),
   portalStatus: document.getElementById("portalStatus"),
   portalReadout: document.getElementById("portalReadout"),
+  hudLevel: document.getElementById("hudLevel"),
+  hudProgress: document.getElementById("hudProgress"),
+  hudProgressFill: document.getElementById("hudProgressFill"),
+  hudObjective: document.getElementById("hudObjective"),
+  hudPortal: document.getElementById("hudPortal"),
   checkpointStatus: document.getElementById("checkpointStatus"),
   checkpointList: [
     document.getElementById("checkpointOne"),
@@ -564,6 +569,8 @@ function updateSkyPortals(dt) {
 
   ui.portalStatus.textContent = conditions.open ? "OPEN" : "SEALED";
   ui.portalReadout.textContent = `${conditionCount} / 3 CONDITIONS`;
+  ui.hudPortal.textContent = conditions.open ? "OPEN" : "SEALED";
+  ui.hudPortal.classList.toggle("open", conditions.open);
   ui.sealConstellation.classList.toggle("active", conditions.constellation);
   ui.sealAssembly.classList.toggle("active", conditions.assembly);
   ui.sealBridges.classList.toggle("active", conditions.bridges);
@@ -783,6 +790,19 @@ function updateAdvancedGuide() {
   }
 }
 
+function updateRaceHud() {
+  ui.hudLevel.textContent = String(selectedLevel).padStart(2, "0");
+
+  const lapCount = beginnerMode ? 2 : 3;
+  const lapProgress = Math.max(0, Math.min(1, player.progress));
+  const completedLaps = Math.max(0, Math.min(lapCount - 1, player.lap - 1));
+  const progress = Math.round(((completedLaps + lapProgress) / lapCount) * 100);
+  ui.hudProgress.textContent = `${progress}%`;
+  ui.hudProgressFill.style.width = `${progress}%`;
+
+  ui.hudObjective.textContent = ui.guideText.textContent || "FOLLOW THE ROUTE";
+}
+
 function updateUI() {
   ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
   ui.nitro.style.width = `${player.nitro}%`;
@@ -812,6 +832,7 @@ function updateUI() {
   });
   updateBeginnerGuide();
   updateAdvancedGuide();
+  updateRaceHud();
 }
 
 function draw() {
@@ -1650,6 +1671,9 @@ document.querySelectorAll("[data-level]").forEach(button => {
       option.classList.toggle("active", option === button);
     });
     document.getElementById("levelButton").textContent = `LEVEL ${selectedLevel}`;
+    ui.hudLevel.textContent = String(selectedLevel).padStart(2, "0");
+    document.querySelector(".checkpoint-panel > span").textContent =
+      `LEVEL ${selectedLevel} CHECKPOINTS`;
   });
 });
 document.getElementById("levelButton").addEventListener("click", () => {

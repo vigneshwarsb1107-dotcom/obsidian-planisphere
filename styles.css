@@ -153,6 +153,35 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
 .timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
 
+.race-hud {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: min(520px, calc(100% - 430px));
+  height: 58px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 58px 100px 1fr 88px;
+  border: 1px solid rgba(156,226,220,.16);
+  border-top: 2px solid #78abb0;
+  background: rgba(10,12,13,.76);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.race-hud > div {
+  min-width: 0;
+  padding: 7px 9px;
+  border-right: 1px solid rgba(156,226,220,.12);
+}
+.race-hud > div:last-child { border-right: 0; }
+.race-hud span { display: block; color: #899796; font-size: 7px; letter-spacing: 1.5px; }
+.race-hud strong { display: block; margin-top: 4px; color: #d8f8f4; font: 700 11px "Oxanium", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-level strong { color: #ffc18a; font-size: 18px; margin-top: 1px; }
+.hud-progress-track { height: 3px; margin-top: 5px; background: #343d3e; }
+.hud-progress-track i { display: block; width: 0; height: 100%; background: linear-gradient(90deg,#ff8a45,#a9eee7); box-shadow: 0 0 7px #78bdb8; transition: width .15s linear; }
+.hud-portal strong { color: #aab9b8; }
+.hud-portal strong.open { color: #bafff5; text-shadow: 0 0 8px #78d8d3; }
+
 .checkpoint-panel {
   position: absolute;
   right: 22px;
