@@ -36,6 +36,7 @@ const track = {
 const player = {
   x: 170, y: H / 2 + 42, angle: 0, speed: 0,
   maxSpeed: 330, accel: 190, brake: 260, turnSpeed: 2.5,
+  angleVelocity: 0,
   nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
 };
 
@@ -79,7 +80,7 @@ function formatTime(ms) {
 
 function resetRace() {
   player.x = 170; player.y = H / 2 + 42; player.angle = 0;
-  player.speed = 0; player.nitro = 100; player.lap = 1;
+  player.speed = 0; player.angleVelocity = 0; player.nitro = 100; player.lap = 1;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
@@ -123,20 +124,33 @@ function update(dt) {
   const right = keys.ArrowRight || keys.KeyD;
   const boosting = (keys.Space || keys.ShiftLeft) && player.nitro > 0 && player.speed > 40;
 
-  if (forward) player.speed += player.accel * dt;
-  if (back) player.speed -= player.brake * dt;
-  if (!forward && !back) player.speed *= Math.pow(.985, dt * 60);
+  const targetSpeed = forward
+    ? player.maxSpeed + (boosting ? 95 : 0)
+    : back
+      ? -70
+      : 0;
+
+  if (forward) {
+    player.speed += (targetSpeed - player.speed) * Math.min(1, 2.8 * dt);
+  } else if (back) {
+    player.speed += (targetSpeed - player.speed) * Math.min(1, 4.1 * dt);
+  } else {
+    player.speed += (0 - player.speed) * Math.min(1, 1.55 * dt);
+  }
 
   if (boosting) {
-    player.speed += 270 * dt;
     player.nitro = Math.max(0, player.nitro - 24 * dt);
   } else {
     player.nitro = Math.min(100, player.nitro + 8 * dt);
   }
   player.speed = Math.max(-70, Math.min(player.maxSpeed + (boosting ? 95 : 0), player.speed));
 
-  if (left) player.angle -= player.turnSpeed * dt * (0.35 + Math.min(player.speed / 220, 1));
-  if (right) player.angle += player.turnSpeed * dt * (0.35 + Math.min(player.speed / 220, 1));
+  const steerInput = (right ? 1 : 0) - (left ? 1 : 0);
+  const speedRatio = Math.min(1, Math.abs(player.speed) / 220);
+  const targetAngleVelocity = steerInput * player.turnSpeed * (0.28 + speedRatio) *
+    (player.speed < -5 ? -1 : 1);
+  player.angleVelocity += (targetAngleVelocity - player.angleVelocity) * Math.min(1, 8 * dt);
+  player.angle += player.angleVelocity * dt;
 
   const oldX = player.x;
   const oldY = player.y;
@@ -383,14 +397,25 @@ function drawCar(x, y, angle, color, isPlayer) {
   ctx.fill();
 
   ctx.fillStyle = "#090b0c";
-  ctx.fillRect(-13, -13, 9, 5); ctx.fillRect(7, -13, 9, 5);
-  ctx.fillRect(-13, 8, 9, 5); ctx.fillRect(7, 8, 9, 5);
+  ctx.beginPath();
+  ctx.roundRect(-15, -15, 10, 7, 2);
+  ctx.roundRect(7, -15, 10, 7, 2);
+  ctx.roundRect(-15, 8, 10, 7, 2);
+  ctx.roundRect(7, 8, 10, 7, 2);
+  ctx.fill();
 
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(20, 0); ctx.lineTo(12, -11); ctx.lineTo(-14, -10); ctx.lineTo(-20, -5);
   ctx.lineTo(-20, 5); ctx.lineTo(-14, 10); ctx.lineTo(12, 11); ctx.closePath();
   ctx.fill();
+
+  ctx.strokeStyle = "rgba(255,255,255,.38)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-12, -9); ctx.lineTo(11, -9); ctx.lineTo(17, -4);
+  ctx.moveTo(-12, 9); ctx.lineTo(11, 9); ctx.lineTo(17, 4);
+  ctx.stroke();
 
   ctx.fillStyle = "#1b2526";
   ctx.beginPath();
@@ -399,12 +424,31 @@ function drawCar(x, y, angle, color, isPlayer) {
   ctx.strokeStyle = "rgba(255,255,255,.5)";
   ctx.stroke();
 
+  ctx.fillStyle = "#080a0b";
+  ctx.fillRect(-17, -12, 5, 24);
+  ctx.fillStyle = "#d7e5e3";
+  ctx.globalAlpha = .8;
+  ctx.fillRect(-15, -8, 2, 16);
+  ctx.globalAlpha = 1;
+
   ctx.fillStyle = "#baf7ef";
   ctx.fillRect(15, -7, 3, 4); ctx.fillRect(15, 3, 3, 4);
   if (isPlayer) {
+    ctx.fillStyle = "#ff8a45";
+    ctx.fillRect(-23, -6, 4, 12);
     ctx.strokeStyle = "#ffc4a2";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
+
+    if (keys.Space || keys.ShiftLeft) {
+      ctx.fillStyle = "#ff6a2a";
+      ctx.beginPath();
+      ctx.moveTo(-22, -5); ctx.lineTo(-36 - Math.random() * 8, -2);
+      ctx.lineTo(-22, 0); ctx.closePath();
+      ctx.moveTo(-22, 5); ctx.lineTo(-36 - Math.random() * 8, 2);
+      ctx.lineTo(-22, 0); ctx.closePath();
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -435,6 +479,22 @@ window.addEventListener("keydown", e => {
   keys[e.code] = true;
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+document.querySelectorAll("[data-key]").forEach(button => {
+  const key = button.dataset.key;
+  const press = event => {
+    event.preventDefault();
+    keys[key] = true;
+  };
+  const release = event => {
+    event.preventDefault();
+    keys[key] = false;
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", release);
+});
 
 document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);

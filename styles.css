@@ -192,6 +192,8 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   text-shadow: 0 0 35px rgba(255,90,36,.9);
 }
 
+.touch-controls { display: none; }
+
 @media (max-width: 700px) {
   .game-shell { width: 100vw; height: 100vh; grid-template-rows: 62px 1fr; border: 0; }
   .topbar { padding: 0 10px; }
@@ -203,4 +205,35 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .timing { right: 10px; top: 10px; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
+  .touch-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    z-index: 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    padding: 0 14px;
+    pointer-events: none;
+  }
+  .touch-controls > div { display: flex; gap: 8px; pointer-events: auto; }
+  .touch-controls button {
+    width: 48px;
+    height: 48px;
+    border: 1px solid rgba(220,236,235,.32);
+    border-radius: 50%;
+    background: rgba(10,12,13,.72);
+    color: #eef4f3;
+    font: 700 20px "Oxanium", sans-serif;
+    backdrop-filter: blur(4px);
+  }
+  .touch-controls .touch-nitro {
+    width: 54px;
+    height: 54px;
+    border-color: rgba(255,154,60,.8);
+    color: #ffad66;
+    font-size: 11px;
+  }
+  .speedometer { z-index: 2; }
 }
