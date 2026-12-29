@@ -1,9 +1,5 @@
 # Obsidian Rush
 
-A 2D HTML5 Canvas racing game set in a volcanic glass quarry.
-
-# Obsidian Rush
-
 A complete 2D HTML5 Canvas racing game set in a volcanic glass quarry.
 
 ## Play
