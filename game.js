@@ -77,6 +77,7 @@ const player = {
   x: 170, y: H / 2 + 42, angle: 0, speed: 0,
   maxSpeed: beginnerMode ? 270 : 330, accel: 190, brake: 260, turnSpeed: beginnerMode ? 2.8 : 2.5,
   angleVelocity: 0,
+  collisionRadius: 16,
   spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
   polarity: "negative", polarityCharge: 100,
   checkpointIndex: 0, portalActivated: false,
@@ -212,6 +213,54 @@ function pointToSegmentDistance(px, py, ax, ay, bx, by) {
   if (lengthSquared === 0) return Math.hypot(px - ax, py - ay);
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function circlesOverlap(ax, ay, ar, bx, by, br) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const radius = ar + br;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+function isPointInsideTrackSurface(x, y, radius) {
+  return [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]
+    .every(([offsetX, offsetY]) => isOnTrack(x + offsetX, y + offsetY));
+}
+
+function resolvePlayerCollision(oldX, oldY, impulse = 8) {
+  if (!isPointInsideTrackSurface(player.x, player.y, player.collisionRadius)) {
+    player.x = oldX;
+    player.y = oldY;
+    player.speed *= -0.16;
+    shake = Math.max(shake, impulse);
+    return true;
+  }
+
+  for (const obstacle of obstacles) {
+    if (circlesOverlap(player.x, player.y, player.collisionRadius,
+      obstacle.x, obstacle.y, obstacle.r)) {
+      player.x = oldX;
+      player.y = oldY;
+      player.speed *= -0.25;
+      player.nitro = Math.max(0, player.nitro - 12);
+      player.spinCharge = Math.max(0, player.spinCharge - 20);
+      shake = Math.max(shake, 12);
+      return true;
+    }
+  }
+
+  for (const rival of rivals) {
+    if (circlesOverlap(player.x, player.y, player.collisionRadius,
+      rival.x, rival.y, 18)) {
+      player.x = oldX;
+      player.y = oldY;
+      player.speed *= -0.12;
+      rival.speed *= 0.82;
+      shake = Math.max(shake, 9);
+      return true;
+    }
+  }
+  return false;
 }
 
 function updateLevelTwoHazards(dt) {
@@ -392,18 +441,12 @@ function update(dt) {
   player.x += Math.cos(player.angle) * player.speed * dt;
   player.y += Math.sin(player.angle) * player.speed * dt;
 
-  if (!isOnTrack(player.x, player.y)) {
-    player.x = oldX;
-    player.y = oldY;
-    player.speed *= -0.16;
-    shake = 8;
-  }
+  resolvePlayerCollision(oldX, oldY, 8);
 
   if (!beginnerMode) {
     movingPlatforms.forEach(platform => {
-      const dx = player.x - platform.x;
-      const dy = player.y - platform.y;
-      if (dx * dx + dy * dy < (platform.r + 13) ** 2) {
+      if (circlesOverlap(player.x, player.y, player.collisionRadius,
+        platform.x, platform.y, platform.r)) {
         player.x = oldX;
         player.y = oldY;
         player.speed *= -.35;
@@ -432,27 +475,14 @@ function update(dt) {
     });
   }
 
-  obstacles.forEach(o => {
-    const dx = player.x - o.x;
-    const dy = player.y - o.y;
-    if (dx * dx + dy * dy < (o.r + 13) ** 2) {
-      player.x = oldX; player.y = oldY;
-      player.speed *= -0.25;
-      player.nitro = Math.max(0, player.nitro - 12);
-      player.spinCharge = Math.max(0, player.spinCharge - 20);
-      shake = 12;
-    }
-  });
-
   let collectedEdges = 0;
   vitricEdges.forEach(edge => {
     if (edge.collected) {
       collectedEdges++;
       return;
     }
-    const dx = player.x - edge.x;
-    const dy = player.y - edge.y;
-    if (dx * dx + dy * dy < 25 * 25) {
+    if (circlesOverlap(player.x, player.y, player.collisionRadius,
+      edge.x, edge.y, 25)) {
       edge.collected = true;
       collectedEdges++;
       player.spinCharge = Math.min(100, player.spinCharge + 35);
@@ -464,9 +494,8 @@ function update(dt) {
 
   polarityBlocks.forEach(block => {
     if (block.collected) return;
-    const dx = player.x - block.x;
-    const dy = player.y - block.y;
-    if (dx * dx + dy * dy < 24 * 24) {
+    if (circlesOverlap(player.x, player.y, player.collisionRadius,
+      block.x, block.y, 24)) {
       block.collected = true;
       setPolarity(block.polarity);
       player.polarityCharge = 100;
@@ -489,9 +518,8 @@ function update(dt) {
   if (!beginnerMode) {
     planisphereNodes.forEach(node => {
       if (node.collected) return;
-      const dx = player.x - node.x;
-      const dy = player.y - node.y;
-      if (dx * dx + dy * dy < 31 * 31) {
+      if (circlesOverlap(player.x, player.y, player.collisionRadius,
+        node.x, node.y, 31)) {
         node.collected = true;
         starWheel.advancedStage = node.stage;
         starWheel.target = node.targetOuter;
@@ -545,9 +573,8 @@ function updateSkyPortals(dt) {
     portal.openPulse = Math.max(0, portal.openPulse - dt);
 
     if (!conditions.open || portal.cooldown > 0) return;
-    const dx = player.x - portal.x;
-    const dy = player.y - portal.y;
-    if (dx * dx + dy * dy < (portal.radius + 12) ** 2) {
+    if (circlesOverlap(player.x, player.y, player.collisionRadius,
+      portal.x, portal.y, portal.radius)) {
       const destination = skyPortals[portal.linkedIndex];
       player.x = destination.x;
       player.y = destination.y;
