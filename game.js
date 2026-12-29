@@ -8,6 +8,7 @@ const ui = {
   position: document.getElementById("position"),
   timer: document.getElementById("timer"),
   countdown: document.getElementById("countdown"),
+  guideText: document.getElementById("guideText"),
   polarityStatus: document.getElementById("polarityStatus"),
   polarityCharge: document.getElementById("polarityCharge"),
   bridgeStatus: document.getElementById("bridgeStatus"),
@@ -40,6 +41,7 @@ let countdownTimer = 0;
 let countdownValue = 3;
 let shake = 0;
 let lapFlash = 0;
+const beginnerMode = true;
 
 const starWheel = {
   outer: 42,
@@ -61,7 +63,7 @@ const track = {
 
 const player = {
   x: 170, y: H / 2 + 42, angle: 0, speed: 0,
-  maxSpeed: 330, accel: 190, brake: 260, turnSpeed: 2.5,
+  maxSpeed: beginnerMode ? 270 : 330, accel: 190, brake: 260, turnSpeed: beginnerMode ? 2.8 : 2.5,
   angleVelocity: 0,
   spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
   polarity: "negative", polarityCharge: 100,
@@ -95,15 +97,17 @@ const skyPortals = [
 ];
 
 const rivals = [
-  { x: 205, y: H / 2 - 8, angle: 0, speed: 185, lap: 1, progress: 0, color: "#d8edf0", name: "VANTA" },
-  { x: 238, y: H / 2 + 47, angle: 0, speed: 175, lap: 1, progress: 0, color: "#cf4d2e", name: "CRUX" },
-  { x: 270, y: H / 2 - 12, angle: 0, speed: 168, lap: 1, progress: 0, color: "#70848a", name: "ONYX" }
+  { x: 205, y: H / 2 - 8, angle: 0, speed: beginnerMode ? 145 : 185, lap: 1, progress: 0, color: "#d8edf0", name: "VANTA" },
+  { x: 238, y: H / 2 + 47, angle: 0, speed: beginnerMode ? 138 : 175, lap: 1, progress: 0, color: "#cf4d2e", name: "CRUX" },
+  { x: 270, y: H / 2 - 12, angle: 0, speed: beginnerMode ? 132 : 168, lap: 1, progress: 0, color: "#70848a", name: "ONYX" }
 ];
 
 const obstacles = [
-  { x: 665, y: 205, r: 24 }, { x: 990, y: 420, r: 20 },
-  { x: 790, y: 565, r: 18 }, { x: 425, y: 330, r: 17 },
-  { x: 1080, y: 255, r: 15 }
+  { x: 665, y: 205, r: beginnerMode ? 17 : 24 },
+  { x: 990, y: 420, r: beginnerMode ? 14 : 20 },
+  { x: 790, y: 565, r: beginnerMode ? 12 : 18 },
+  { x: 425, y: 330, r: beginnerMode ? 11 : 17 },
+  { x: 1080, y: 255, r: beginnerMode ? 10 : 15 }
 ];
 
 const shards = [
@@ -178,7 +182,10 @@ function resetRace() {
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
     r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
-    r.angle = 0; r.speed = 185 - i * 8; r.lap = 1; r.progress = 0;
+    r.angle = 0;
+    r.speed = beginnerMode ? [145, 138, 132][i] : 185 - i * 8;
+    r.lap = 1;
+    r.progress = 0;
   });
   raceTime = 0;
   state = "countdown";
@@ -343,7 +350,7 @@ function update(dt) {
     player.checkpoints.clear();
     player.lap++;
     lapFlash = 1;
-    if (player.lap > 3) finishRace();
+    if (player.lap > (beginnerMode ? 2 : 3)) finishRace();
   }
 
   updateRivals(dt);
@@ -475,6 +482,21 @@ function lockStarWheel() {
   }
 }
 
+function updateBeginnerGuide() {
+  if (!beginnerMode) return;
+  const nextBlock = polarityBlocks.find(block => !block.collected);
+  if (nextBlock) {
+    ui.guideText.textContent = `Drive to the ${nextBlock.polarity === "positive" ? "+" : "−"} polarity block`;
+    return;
+  }
+  const nextBridge = racingBridges.find(bridge => !bridge.unlocked);
+  if (nextBridge) {
+    ui.guideText.textContent = `Press ${nextBridge.required === "positive" ? "R (+)" : "F (−)"} to unlock the bridge`;
+    return;
+  }
+  ui.guideText.textContent = "Follow the glowing arrows — finish the lap";
+}
+
 function updateUI() {
   ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
   ui.nitro.style.width = `${player.nitro}%`;
@@ -493,10 +515,11 @@ function updateUI() {
   ui.assemblyRings.forEach((ring, i) => {
     ring.classList.toggle("active", i < player.assembly);
   });
-  ui.lap.innerHTML = `${Math.min(player.lap, 3)}<span>/3</span>`;
+  ui.lap.innerHTML = `${Math.min(player.lap, beginnerMode ? 2 : 3)}<span>/${beginnerMode ? 2 : 3}</span>`;
   const position = getPosition();
   ui.position.innerHTML = `${position}<span>/4</span>`;
   ui.timer.textContent = formatTime(raceTime);
+  updateBeginnerGuide();
 }
 
 function draw() {
@@ -505,6 +528,7 @@ function draw() {
 
   drawGround();
   drawTrack();
+  drawBeginnerGuideRoute();
   drawSkyPortals();
   drawRacingBridges();
   drawPolarityBlocks();
@@ -513,6 +537,31 @@ function draw() {
   rivals.forEach(r => drawCar(r.x, r.y, r.angle, r.color, false));
   drawCar(player.x, player.y, player.angle, "#f05a32", true);
   drawVignette();
+  ctx.restore();
+}
+
+function drawBeginnerGuideRoute() {
+  if (!beginnerMode) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(173,241,235,.82)";
+  ctx.strokeStyle = "rgba(211,255,250,.9)";
+  ctx.shadowColor = "#78d8d3";
+  ctx.shadowBlur = 8;
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI + i * (Math.PI * 2 / 10);
+    const point = ellipsePoint(angle, 425, 215);
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-7, -7);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-7, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 

@@ -141,6 +141,24 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
 .timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
 
+.beginner-guide {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 320px;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border: 1px solid rgba(156,226,220,.22);
+  border-bottom: 2px solid #78abb0;
+  background: rgba(10,12,13,.72);
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+.beginner-guide span { display: block; color: #8fa09f; font-size: 7px; letter-spacing: 2px; }
+.beginner-guide strong { display: block; margin: 2px 0; color: #d8f8f4; font: 700 12px "Oxanium", sans-serif; }
+.beginner-guide small { color: #9ba8a8; font-size: 8px; }
+
 .sky-portal-panel {
   position: absolute;
   right: 22px;
@@ -326,6 +344,11 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .polarity-options { grid-template-columns: 28px 1fr 28px; }
   .polarity-options button { height: 26px; }
   .sky-portal-panel { right: 10px; top: 68px; width: 150px; }
+  .beginner-guide {
+    bottom: 74px;
+    width: min(280px, calc(100% - 40px));
+  }
+  .beginner-guide small { display: none; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {
