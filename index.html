@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Obsidian Rush</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Oxanium:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">OR</span>
+        <div>
+          <span class="eyebrow">QUARRY CIRCUIT</span>
+          <h1>OBSIDIAN RUSH</h1>
+        </div>
+      </div>
+      <div class="race-status">
+        <div class="status-item">
+          <span>POSITION</span>
+          <strong id="position">1<span>/4</span></strong>
+        </div>
+        <div class="status-item lap">
+          <span>LAP</span>
+          <strong id="lap">1<span>/3</span></strong>
+        </div>
+        <button id="pauseButton" class="icon-button" aria-label="Pause race">Ⅱ</button>
+      </div>
+    </header>
+
+    <section class="game-frame">
+      <canvas id="gameCanvas" width="1280" height="720" aria-label="Obsidian Rush racing circuit"></canvas>
+
+      <div class="speedometer" aria-label="Speed and nitro">
+        <div class="speed-ring">
+          <div class="speed-value">
+            <strong id="speed">0</strong>
+            <span>KM/H</span>
+          </div>
+        </div>
+        <div class="nitro">
+          <span>NITRO</span>
+          <div class="nitro-track"><i id="nitroFill"></i></div>
+        </div>
+      </div>
+
+      <div class="timing">
+        <span>TIME</span>
+        <strong id="timer">00:00.000</strong>
+      </div>
+
+      <div id="countdown" class="countdown" aria-live="polite"></div>
+
+      <div id="startOverlay" class="overlay">
+        <div class="overlay-card">
+          <span class="eyebrow">BLACKGLASS CIRCUIT</span>
+          <h2>THE QUARRY IS LIVE</h2>
+          <p>Outrun the rival drivers through the volcanic glass mine.</p>
+          <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
+          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>SPACE</kbd><b>NITRO</b></div>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="overlay-card compact">
+          <span class="eyebrow">RACE PAUSED</span>
+          <h2>HOLD THE LINE</h2>
+          <button id="resumeButton" class="start-button">RESUME <span>→</span></button>
+        </div>
+      </div>
+
+      <div id="finishOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <span class="eyebrow" id="finishEyebrow">QUARRY CONQUERED</span>
+          <h2 id="finishTitle">RACE COMPLETE</h2>
+          <p id="finishTime">Final time 00:00.000</p>
+          <button id="restartButton" class="start-button">RACE AGAIN <span>↻</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

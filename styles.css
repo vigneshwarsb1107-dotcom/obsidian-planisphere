@@ -1,0 +1,206 @@
+:root {
+  --ember: #ff5a24;
+  --ember-hot: #ff9a3c;
+  --glass: #9dc7cb;
+  --charcoal: #090b0c;
+  --panel: #121619;
+  --line: #343b3d;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: #080a0b;
+  color: #f4f1ea;
+  font-family: "Chakra Petch", sans-serif;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 100%, rgba(255, 82, 30, .12), transparent 28%),
+    linear-gradient(135deg, #0b0d0e 0%, #08090a 100%);
+}
+
+.game-shell {
+  width: min(96vw, 1440px);
+  height: min(96vh, 810px);
+  display: grid;
+  grid-template-rows: 74px 1fr;
+  border: 1px solid #252a2c;
+  background: var(--charcoal);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  border-bottom: 1px solid #272d2f;
+  background: linear-gradient(180deg, #171b1d, #101314);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  width: 43px; height: 43px;
+  display: grid; place-items: center;
+  border: 1px solid #ff7341;
+  color: var(--ember-hot);
+  font-family: "Oxanium", sans-serif;
+  font-weight: 700;
+  clip-path: polygon(20% 0, 100% 0, 80% 100%, 0 100%);
+  background: linear-gradient(135deg, rgba(255,90,36,.14), transparent);
+}
+.eyebrow { display: block; color: #aab3b4; font-size: 9px; letter-spacing: 3px; }
+.brand h1 { margin: 1px 0 0; font: 700 20px "Oxanium", sans-serif; letter-spacing: 2px; }
+
+.race-status { display: flex; align-items: center; height: 100%; }
+.status-item {
+  min-width: 96px;
+  height: 46px;
+  padding: 5px 16px 4px;
+  border-left: 1px solid #303638;
+  text-align: center;
+}
+.status-item span { display: block; color: #939b9c; font-size: 8px; letter-spacing: 2px; }
+.status-item strong { display: block; font: 700 25px "Oxanium", sans-serif; }
+.status-item strong span { display: inline; color: #7d8788; font-size: 12px; letter-spacing: 0; }
+.icon-button {
+  width: 42px; height: 42px;
+  margin-left: 10px;
+  border: 1px solid #3a4143;
+  border-radius: 2px;
+  background: #171b1d;
+  color: #d4dcdd;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.game-frame { position: relative; min-height: 0; overflow: hidden; background: #17120f; }
+canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+
+.speedometer {
+  position: absolute;
+  left: 24px;
+  bottom: 22px;
+  width: 150px;
+  height: 150px;
+  pointer-events: none;
+}
+.speed-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(220, 236, 235, .18);
+  border-right-color: var(--ember);
+  border-radius: 50%;
+  transform: rotate(-30deg);
+  box-shadow: inset 0 0 30px rgba(0,0,0,.6);
+  background: radial-gradient(circle, rgba(15,18,19,.92) 53%, rgba(15,18,19,.4) 54%);
+}
+.speed-ring::before, .speed-ring::after {
+  content: "";
+  position: absolute;
+  width: 1px; height: 10px;
+  background: #7c8989;
+  left: 50%; top: 8px;
+  transform-origin: 0 67px;
+}
+.speed-ring::after { transform: rotate(120deg); }
+.speed-value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  transform: rotate(30deg);
+}
+.speed-value strong { font: 700 38px "Oxanium", sans-serif; line-height: 38px; }
+.speed-value span { color: #8e9999; font-size: 9px; letter-spacing: 2px; }
+.nitro { position: absolute; left: 36px; right: 36px; bottom: 18px; text-align: center; }
+.nitro span { display: block; margin-bottom: 3px; color: #aeb6b6; font-size: 7px; letter-spacing: 2px; }
+.nitro-track { height: 3px; background: #3a4141; }
+.nitro-track i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #ff5a24, #ffc26a); box-shadow: 0 0 8px #ff642e; }
+
+.timing {
+  position: absolute;
+  right: 22px;
+  top: 18px;
+  min-width: 150px;
+  padding: 8px 12px;
+  border-right: 2px solid var(--ember);
+  background: rgba(10,12,13,.72);
+  text-align: right;
+  backdrop-filter: blur(4px);
+}
+.timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
+.timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 7, 8, .58);
+  backdrop-filter: blur(5px);
+  z-index: 5;
+}
+.overlay.hidden { display: none; }
+.overlay-card {
+  width: min(520px, calc(100% - 40px));
+  padding: 38px 44px 32px;
+  border: 1px solid rgba(210, 226, 224, .18);
+  border-top: 3px solid var(--ember);
+  background: linear-gradient(135deg, rgba(20,24,25,.96), rgba(10,12,13,.96));
+  text-align: center;
+  box-shadow: 0 25px 70px rgba(0,0,0,.55);
+}
+.overlay-card.compact { width: min(420px, calc(100% - 40px)); }
+.overlay-card h2 { margin: 10px 0 8px; font: 700 36px "Oxanium", sans-serif; letter-spacing: 2px; }
+.overlay-card p { margin: 0 0 24px; color: #adb5b5; }
+.start-button {
+  width: 230px;
+  height: 52px;
+  border: 0;
+  background: var(--ember);
+  color: #fff;
+  font: 700 13px "Chakra Petch", sans-serif;
+  letter-spacing: 2px;
+  cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  box-shadow: 0 8px 25px rgba(255,90,36,.22);
+}
+.start-button span { float: right; margin-right: 18px; font-size: 18px; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; color: #7f8989; font-size: 8px; }
+.controls kbd { padding: 5px 7px; border: 1px solid #455052; border-radius: 2px; color: #ced5d4; background: #171b1c; }
+.controls b { margin-right: 8px; color: #aeb6b6; font-size: 8px; }
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  pointer-events: none;
+  font: 700 110px "Oxanium", sans-serif;
+  color: #fff;
+  text-shadow: 0 0 35px rgba(255,90,36,.9);
+}
+
+@media (max-width: 700px) {
+  .game-shell { width: 100vw; height: 100vh; grid-template-rows: 62px 1fr; border: 0; }
+  .topbar { padding: 0 10px; }
+  .brand h1 { font-size: 15px; }
+  .brand-mark { width: 36px; height: 36px; }
+  .status-item { min-width: 70px; padding-inline: 8px; }
+  .status-item strong { font-size: 20px; }
+  .speedometer { transform: scale(.72); transform-origin: left bottom; left: 12px; bottom: 12px; }
+  .timing { right: 10px; top: 10px; }
+  .controls { display: none; }
+  .overlay-card h2 { font-size: 27px; }
+}

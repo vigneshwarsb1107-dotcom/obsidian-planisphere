@@ -1,0 +1,455 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const ui = {
+  speed: document.getElementById("speed"),
+  nitro: document.getElementById("nitroFill"),
+  lap: document.getElementById("lap"),
+  position: document.getElementById("position"),
+  timer: document.getElementById("timer"),
+  countdown: document.getElementById("countdown"),
+  startOverlay: document.getElementById("startOverlay"),
+  pauseOverlay: document.getElementById("pauseOverlay"),
+  finishOverlay: document.getElementById("finishOverlay")
+};
+
+const W = canvas.width;
+const H = canvas.height;
+const keys = {};
+let state = "menu";
+let lastTime = 0;
+let raceTime = 0;
+let countdownTimer = 0;
+let countdownValue = 3;
+let shake = 0;
+let lapFlash = 0;
+
+const track = {
+  cx: W / 2,
+  cy: H / 2 + 12,
+  outerRX: 520,
+  outerRY: 280,
+  innerRX: 320,
+  innerRY: 145
+};
+
+const player = {
+  x: 170, y: H / 2 + 42, angle: 0, speed: 0,
+  maxSpeed: 330, accel: 190, brake: 260, turnSpeed: 2.5,
+  nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
+};
+
+const rivals = [
+  { x: 205, y: H / 2 - 8, angle: 0, speed: 185, lap: 1, progress: 0, color: "#d8edf0", name: "VANTA" },
+  { x: 238, y: H / 2 + 47, angle: 0, speed: 175, lap: 1, progress: 0, color: "#cf4d2e", name: "CRUX" },
+  { x: 270, y: H / 2 - 12, angle: 0, speed: 168, lap: 1, progress: 0, color: "#70848a", name: "ONYX" }
+];
+
+const obstacles = [
+  { x: 665, y: 205, r: 24 }, { x: 990, y: 420, r: 20 },
+  { x: 790, y: 565, r: 18 }, { x: 425, y: 330, r: 17 },
+  { x: 1080, y: 255, r: 15 }
+];
+
+const shards = [
+  [760, 290], [845, 475], [1085, 410], [520, 520],
+  [290, 260], [625, 610], [985, 195], [390, 430]
+];
+
+function ellipsePoint(angle, rx, ry) {
+  return { x: track.cx + Math.cos(angle) * rx, y: track.cy + Math.sin(angle) * ry };
+}
+
+function isOnTrack(x, y) {
+  const dx = (x - track.cx) / track.outerRX;
+  const dy = (y - track.cy) / track.outerRY;
+  const outer = dx * dx + dy * dy <= 1;
+  const idx = (x - track.cx) / track.innerRX;
+  const idy = (y - track.cy) / track.innerRY;
+  const inner = idx * idx + idy * idy <= 1;
+  return outer && !inner;
+}
+
+function formatTime(ms) {
+  const minutes = Math.floor(ms / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  const millis = Math.floor(ms % 1000);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+}
+
+function resetRace() {
+  player.x = 170; player.y = H / 2 + 42; player.angle = 0;
+  player.speed = 0; player.nitro = 100; player.lap = 1;
+  player.checkpoints.clear(); player.progress = 0; player.finished = false;
+  rivals.forEach((r, i) => {
+    r.x = 205 + i * 32;
+    r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
+    r.angle = 0; r.speed = 185 - i * 8; r.lap = 1; r.progress = 0;
+  });
+  raceTime = 0;
+  state = "countdown";
+  countdownValue = 3;
+  countdownTimer = 0;
+  ui.countdown.textContent = "3";
+  ui.finishOverlay.classList.add("hidden");
+  ui.pauseOverlay.classList.add("hidden");
+  ui.startOverlay.classList.add("hidden");
+}
+
+function update(dt) {
+  if (state === "countdown") {
+    countdownTimer += dt;
+    if (countdownTimer >= 1) {
+      countdownTimer -= 1;
+      countdownValue--;
+      ui.countdown.textContent = countdownValue > 0 ? countdownValue : "GO!";
+      if (countdownValue < 0) {
+        ui.countdown.textContent = "";
+        state = "racing";
+      }
+    }
+    updateRivals(dt);
+    return;
+  }
+  if (state !== "racing") return;
+
+  raceTime += dt * 1000;
+  lapFlash = Math.max(0, lapFlash - dt);
+  shake = Math.max(0, shake - dt * 20);
+
+  const forward = keys.ArrowUp || keys.KeyW;
+  const back = keys.ArrowDown || keys.KeyS;
+  const left = keys.ArrowLeft || keys.KeyA;
+  const right = keys.ArrowRight || keys.KeyD;
+  const boosting = (keys.Space || keys.ShiftLeft) && player.nitro > 0 && player.speed > 40;
+
+  if (forward) player.speed += player.accel * dt;
+  if (back) player.speed -= player.brake * dt;
+  if (!forward && !back) player.speed *= Math.pow(.985, dt * 60);
+
+  if (boosting) {
+    player.speed += 270 * dt;
+    player.nitro = Math.max(0, player.nitro - 24 * dt);
+  } else {
+    player.nitro = Math.min(100, player.nitro + 8 * dt);
+  }
+  player.speed = Math.max(-70, Math.min(player.maxSpeed + (boosting ? 95 : 0), player.speed));
+
+  if (left) player.angle -= player.turnSpeed * dt * (0.35 + Math.min(player.speed / 220, 1));
+  if (right) player.angle += player.turnSpeed * dt * (0.35 + Math.min(player.speed / 220, 1));
+
+  const oldX = player.x;
+  const oldY = player.y;
+  player.x += Math.cos(player.angle) * player.speed * dt;
+  player.y += Math.sin(player.angle) * player.speed * dt;
+
+  if (!isOnTrack(player.x, player.y)) {
+    player.x = oldX;
+    player.y = oldY;
+    player.speed *= -0.16;
+    shake = 8;
+  }
+
+  obstacles.forEach(o => {
+    const dx = player.x - o.x;
+    const dy = player.y - o.y;
+    if (dx * dx + dy * dy < (o.r + 13) ** 2) {
+      player.x = oldX; player.y = oldY;
+      player.speed *= -0.25;
+      player.nitro = Math.max(0, player.nitro - 12);
+      shake = 12;
+    }
+  });
+
+  const trackAngle = Math.atan2(player.y - track.cy, player.x - track.cx);
+  const normalized = (trackAngle + Math.PI * 2) % (Math.PI * 2);
+  player.progress = normalized / (Math.PI * 2);
+
+  if (player.progress > .22) player.checkpoints.add("east");
+  if (player.progress > .48) player.checkpoints.add("south");
+  if (player.progress > .72) player.checkpoints.add("west");
+  if (player.progress < .08 && player.checkpoints.has("east") && player.checkpoints.has("south") && player.checkpoints.has("west")) {
+    player.checkpoints.clear();
+    player.lap++;
+    lapFlash = 1;
+    if (player.lap > 3) finishRace();
+  }
+
+  updateRivals(dt);
+  updateUI();
+}
+
+function updateRivals(dt) {
+  rivals.forEach((r, i) => {
+    r.progress += r.speed * dt / 1500;
+    r.progress %= 1;
+    r.angle = r.progress * Math.PI * 2;
+    r.lap = 1 + Math.floor(r.progress + (r.progress === 0 ? 0 : 0));
+    const raceAngle = r.angle - Math.PI;
+    const point = ellipsePoint(raceAngle, 430 - i * 8, 210 - i * 5);
+    r.x += (point.x - r.x) * Math.min(1, dt * 1.7);
+    r.y += (point.y - r.y) * Math.min(1, dt * 1.7);
+  });
+}
+
+function finishRace() {
+  state = "finished";
+  player.finished = true;
+  document.getElementById("finishTime").textContent = `Final time ${formatTime(raceTime)}`;
+  const position = getPosition();
+  document.getElementById("finishEyebrow").textContent = position === 1 ? "QUARRY CONQUERED" : "RACE COMPLETE";
+  document.getElementById("finishTitle").textContent = position === 1 ? "VICTORY" : `P${position} FINISH`;
+  ui.finishOverlay.classList.remove("hidden");
+}
+
+function getPosition() {
+  let position = 1;
+  rivals.forEach(r => {
+    if ((r.lap - 1 + r.progress) > (player.lap - 1 + player.progress)) position++;
+  });
+  return position;
+}
+
+function updateUI() {
+  ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
+  ui.nitro.style.width = `${player.nitro}%`;
+  ui.lap.innerHTML = `${Math.min(player.lap, 3)}<span>/3</span>`;
+  const position = getPosition();
+  ui.position.innerHTML = `${position}<span>/4</span>`;
+  ui.timer.textContent = formatTime(raceTime);
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+
+  drawGround();
+  drawTrack();
+  drawObstacles();
+  rivals.forEach(r => drawCar(r.x, r.y, r.angle, r.color, false));
+  drawCar(player.x, player.y, player.angle, "#f05a32", true);
+  drawVignette();
+  ctx.restore();
+}
+
+function drawGround() {
+  ctx.fillStyle = "#201a16";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(191,172,145,.08)";
+  ctx.lineWidth = 1;
+  for (let x = -400; x < W + 400; x += 44) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 240, H);
+    ctx.stroke();
+  }
+  for (let y = 20; y < H; y += 58) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y + 18);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#2a211b";
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.outerRX + 75, track.outerRY + 55, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawTrack() {
+  ctx.save();
+  ctx.fillStyle = "#16191a";
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.outerRX, track.outerRY, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#241f1b";
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.innerRX, track.innerRY, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#b8c8c7";
+  ctx.globalAlpha = .42;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([18, 14]);
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, (track.outerRX + track.innerRX) / 2, (track.outerRY + track.innerRY) / 2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = "#6e7a79";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.outerRX, track.outerRY, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#090b0c";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.innerRX, track.innerRY, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#eef6ee";
+  ctx.globalAlpha = .85;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(170, H / 2 - 10);
+  ctx.lineTo(170, H / 2 + 95);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 ? "#17191a" : "#e8eddf";
+    ctx.fillRect(166 + (i % 2) * 12, H / 2 - 10 + i * 9, 12, 9);
+  }
+  ctx.restore();
+
+  drawLavaPit();
+  drawQuarryDetails();
+}
+
+function drawLavaPit() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.innerRX - 24, track.innerRY - 20, 0, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(track.cx, track.cy, 30, track.cx, track.cy, 180);
+  grad.addColorStop(0, "#e3471e");
+  grad.addColorStop(.24, "#9d2d18");
+  grad.addColorStop(.8, "#181514");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.clip();
+  ctx.globalAlpha = .55;
+  ctx.strokeStyle = "#ff8a38";
+  ctx.lineWidth = 3;
+  for (let i = -180; i < 200; i += 38) {
+    ctx.beginPath();
+    ctx.moveTo(track.cx - 250, track.cy + i * .45);
+    ctx.bezierCurveTo(track.cx - 80, track.cy + i * .7, track.cx + 50, track.cy + i * .2, track.cx + 230, track.cy + i * .55);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawQuarryDetails() {
+  ctx.save();
+  ctx.translate(track.cx - 30, track.cy - 20);
+  ctx.fillStyle = "#0d1010";
+  ctx.strokeStyle = "#424a49";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-85, 55); ctx.lineTo(-50, -12); ctx.lineTo(-20, -45); ctx.lineTo(20, 25); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(35, 60); ctx.lineTo(65, 5); ctx.lineTo(105, -28); ctx.lineTo(130, 38); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  shards.forEach(([x, y], i) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(i * .73);
+    ctx.fillStyle = i % 2 ? "#a9c1c1" : "#5d7475";
+    ctx.beginPath();
+    ctx.moveTo(0, -12); ctx.lineTo(9, 5); ctx.lineTo(2, 12); ctx.lineTo(-8, 3); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawObstacles() {
+  obstacles.forEach(o => {
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.fillStyle = "#090a0a";
+    ctx.beginPath();
+    ctx.moveTo(-o.r, o.r * .3); ctx.lineTo(-o.r * .5, -o.r); ctx.lineTo(o.r * .5, -o.r * .7); ctx.lineTo(o.r, o.r * .2); ctx.lineTo(o.r * .2, o.r); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#8fa9a9";
+    ctx.globalAlpha = .5;
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawCar(x, y, angle, color, isPlayer) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "rgba(0,0,0,.42)";
+  ctx.beginPath();
+  ctx.ellipse(-2, 5, 21, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#090b0c";
+  ctx.fillRect(-13, -13, 9, 5); ctx.fillRect(7, -13, 9, 5);
+  ctx.fillRect(-13, 8, 9, 5); ctx.fillRect(7, 8, 9, 5);
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(20, 0); ctx.lineTo(12, -11); ctx.lineTo(-14, -10); ctx.lineTo(-20, -5);
+  ctx.lineTo(-20, 5); ctx.lineTo(-14, 10); ctx.lineTo(12, 11); ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#1b2526";
+  ctx.beginPath();
+  ctx.moveTo(9, -8); ctx.lineTo(-7, -7); ctx.lineTo(-11, 0); ctx.lineTo(-7, 7); ctx.lineTo(9, 8); ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.5)";
+  ctx.stroke();
+
+  ctx.fillStyle = "#baf7ef";
+  ctx.fillRect(15, -7, 3, 4); ctx.fillRect(15, 3, 3, 4);
+  if (isPlayer) {
+    ctx.strokeStyle = "#ffc4a2";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawVignette() {
+  const grad = ctx.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 680);
+  grad.addColorStop(.55, "rgba(0,0,0,0)");
+  grad.addColorStop(1, "rgba(0,0,0,.48)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (lapFlash > 0) {
+    ctx.fillStyle = `rgba(255, 90, 36, ${lapFlash * .12})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function loop(timestamp) {
+  const dt = Math.min(.033, (timestamp - lastTime) / 1000 || 0);
+  lastTime = timestamp;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener("keydown", e => {
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+document.getElementById("startButton").addEventListener("click", resetRace);
+document.getElementById("restartButton").addEventListener("click", resetRace);
+document.getElementById("pauseButton").addEventListener("click", togglePause);
+document.getElementById("resumeButton").addEventListener("click", togglePause);
+
+function togglePause() {
+  if (state === "racing" || state === "countdown") {
+    state = "paused";
+    ui.pauseOverlay.classList.remove("hidden");
+  } else if (state === "paused") {
+    state = "racing";
+    ui.pauseOverlay.classList.add("hidden");
+  }
+}
+
+updateUI();
+requestAnimationFrame(loop);
