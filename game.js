@@ -111,6 +111,22 @@ const shards = [
   [290, 260], [625, 610], [985, 195], [390, 430]
 ];
 
+const crystalClusters = [
+  { x: 170, y: 150, scale: 1.1, hue: "cyan" },
+  { x: 1115, y: 130, scale: .85, hue: "ember" },
+  { x: 1160, y: 590, scale: 1.25, hue: "cyan" },
+  { x: 360, y: 640, scale: .95, hue: "ember" },
+  { x: 730, y: 80, scale: .72, hue: "cyan" }
+];
+
+const fractureFields = [
+  { x: 230, y: 460, rotation: -.4 },
+  { x: 505, y: 125, rotation: .15 },
+  { x: 925, y: 625, rotation: -.2 },
+  { x: 1120, y: 330, rotation: .75 },
+  { x: 715, y: 300, rotation: .3 }
+];
+
 function ellipsePoint(angle, rx, ry) {
   return { x: track.cx + Math.cos(angle) * rx, y: track.cy + Math.sin(angle) * ry };
 }
@@ -501,8 +517,29 @@ function draw() {
 }
 
 function drawGround() {
-  ctx.fillStyle = "#201a16";
+  ctx.fillStyle = "#171719";
   ctx.fillRect(0, 0, W, H);
+
+  const obsidian = ctx.createRadialGradient(track.cx, track.cy, 40, track.cx, track.cy, 620);
+  obsidian.addColorStop(0, "#302d2c");
+  obsidian.addColorStop(.55, "#1b1b1d");
+  obsidian.addColorStop(1, "#0b0c0d");
+  ctx.fillStyle = obsidian;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.globalAlpha = .42;
+  ctx.strokeStyle = "#77767a";
+  ctx.lineWidth = 1;
+  for (let y = 72; y < H; y += 86) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= W; x += 80) {
+      ctx.lineTo(x + (y % 160 ? 12 : -8), y + Math.sin(x * .012 + y) * 7);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 
   ctx.strokeStyle = "rgba(191,172,145,.08)";
   ctx.lineWidth = 1;
@@ -523,10 +560,80 @@ function drawGround() {
   ctx.beginPath();
   ctx.ellipse(track.cx, track.cy, track.outerRX + 75, track.outerRY + 55, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  drawFractures();
+  drawCrystalClusters();
+}
+
+function drawFractures() {
+  ctx.save();
+  fractureFields.forEach(field => {
+    ctx.save();
+    ctx.translate(field.x, field.y);
+    ctx.rotate(field.rotation);
+    ctx.strokeStyle = "rgba(191,220,218,.38)";
+    ctx.shadowColor = "#80aaa7";
+    ctx.shadowBlur = 5;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-52, 5);
+    ctx.lineTo(-18, -8);
+    ctx.lineTo(4, 18);
+    ctx.lineTo(38, 2);
+    ctx.lineTo(68, 16);
+    ctx.moveTo(-18, -8);
+    ctx.lineTo(-27, -34);
+    ctx.moveTo(4, 18);
+    ctx.lineTo(15, 46);
+    ctx.moveTo(38, 2);
+    ctx.lineTo(50, -24);
+    ctx.stroke();
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function drawCrystalClusters() {
+  crystalClusters.forEach((cluster, clusterIndex) => {
+    ctx.save();
+    ctx.translate(cluster.x, cluster.y);
+    ctx.scale(cluster.scale, cluster.scale);
+    const warm = cluster.hue === "ember";
+    ctx.shadowColor = warm ? "#ff762f" : "#82dcd6";
+    ctx.shadowBlur = 18;
+
+    for (let i = -2; i <= 2; i++) {
+      const height = 24 + Math.abs(i) * 5 + ((i + clusterIndex) % 2) * 8;
+      ctx.save();
+      ctx.rotate(i * .18);
+      ctx.translate(i * 9, 0);
+      ctx.fillStyle = warm
+        ? "rgba(190,64,30,.92)"
+        : "rgba(76,145,146,.92)";
+      ctx.strokeStyle = warm ? "#ffb06a" : "#b8f5ed";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-7, 14);
+      ctx.lineTo(-4, -height * .55);
+      ctx.lineTo(3, -height);
+      ctx.lineTo(8, -height * .45);
+      ctx.lineTo(7, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  });
 }
 
 function drawTrack() {
   ctx.save();
+  ctx.fillStyle = "rgba(5,6,7,.78)";
+  ctx.beginPath();
+  ctx.ellipse(track.cx, track.cy, track.outerRX + 18, track.outerRY + 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = "#16191a";
   ctx.beginPath();
   ctx.ellipse(track.cx, track.cy, track.outerRX, track.outerRY, 0, 0, Math.PI * 2);
@@ -582,9 +689,12 @@ function drawLavaPit() {
   ctx.beginPath();
   ctx.ellipse(track.cx, track.cy, track.innerRX - 24, track.innerRY - 20, 0, 0, Math.PI * 2);
   const grad = ctx.createRadialGradient(track.cx, track.cy, 30, track.cx, track.cy, 180);
-  grad.addColorStop(0, "#e3471e");
-  grad.addColorStop(.24, "#9d2d18");
-  grad.addColorStop(.8, "#181514");
+  grad.addColorStop(0, "#ff6a28");
+  grad.addColorStop(.18, "#cf3d1b");
+  grad.addColorStop(.32, "#742116");
+  grad.addColorStop(.72, "#191516");
+  grad.addColorStop(.86, "#4b2020");
+  grad.addColorStop(1, "#111315");
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.clip();
