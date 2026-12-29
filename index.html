@@ -20,6 +20,7 @@
         </div>
       </div>
       <div class="race-status">
+        <button id="levelButton" class="level-button" aria-label="Change race level">LEVEL 1</button>
         <div class="status-item">
           <span>POSITION</span>
           <strong id="position">1<span>/4</span></strong>
@@ -132,6 +133,10 @@
           <span class="eyebrow">BLACKGLASS CIRCUIT</span>
           <h2>THE QUARRY IS LIVE</h2>
           <p>Outrun the rival drivers through the volcanic glass mine.</p>
+          <div class="level-select" aria-label="Select level">
+            <button class="level-option active" data-level="1">LEVEL 1 <small>FOUNDATION</small></button>
+            <button class="level-option" data-level="2">LEVEL 2 <small>EVENT HORIZON</small></button>
+          </div>
           <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
           <div class="controls"><kbd>WASD</kbd><b>DRIVE</b><kbd>R/F</kbd><b>POLARITY</b><kbd>Z/X</kbd><b>OUTER</b><kbd>V/B</kbd><b>INNER</b><kbd>C</kbd><b>LOCK</b></div>
         </div>

@@ -81,6 +81,18 @@ body {
   cursor: pointer;
   font-weight: 700;
 }
+.level-button {
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 1px solid #5b6869;
+  border-radius: 2px;
+  background: #171b1d;
+  color: #bfe8e4;
+  font: 700 9px "Oxanium", sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
 
 .game-frame { position: relative; min-height: 0; overflow: hidden; background: #17120f; }
 canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
@@ -328,6 +340,18 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   box-shadow: 0 8px 25px rgba(255,90,36,.22);
 }
 .start-button span { float: right; margin-right: 18px; font-size: 18px; }
+.level-select { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 12px; }
+.level-option {
+  min-height: 48px;
+  border: 1px solid #465052;
+  background: #141819;
+  color: #aab6b5;
+  font: 700 11px "Oxanium", sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.level-option small { display: block; margin-top: 3px; color: #71807f; font-size: 7px; }
+.level-option.active { border-color: #ff9a55; color: #ffc18a; box-shadow: 0 0 12px rgba(255,138,69,.18); }
 .controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; color: #7f8989; font-size: 8px; }
 .controls kbd { padding: 5px 7px; border: 1px solid #455052; border-radius: 2px; color: #ced5d4; background: #171b1c; }
 .controls b { margin-right: 8px; color: #aeb6b6; font-size: 8px; }
@@ -351,6 +375,7 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .topbar { padding: 0 10px; }
   .brand h1 { font-size: 15px; }
   .brand-mark { width: 36px; height: 36px; }
+  .level-button { height: 32px; margin-right: 4px; padding: 0 7px; font-size: 8px; }
   .status-item { min-width: 70px; padding-inline: 8px; }
   .status-item strong { font-size: 20px; }
   .speedometer { transform: scale(.72); transform-origin: left bottom; left: 12px; bottom: 12px; }

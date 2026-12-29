@@ -48,7 +48,8 @@ let countdownTimer = 0;
 let countdownValue = 3;
 let shake = 0;
 let lapFlash = 0;
-const beginnerMode = true;
+let selectedLevel = 1;
+let beginnerMode = true;
 
 const starWheel = {
   outer: 42,
@@ -56,7 +57,8 @@ const starWheel = {
   inner: 155,
   revealed: false,
   pulse: 0,
-  target: 0
+  target: 0,
+  advancedStage: 0
 };
 
 const track = {
@@ -109,6 +111,12 @@ const levelOneCheckpoints = [
   { x: 1080, y: 372, label: "GLASS ARC" },
   { x: 640, y: 650, label: "FURNACE TURN" },
   { x: 170, y: 372, label: "FINISH LINE" }
+];
+
+const planisphereNodes = [
+  { x: 490, y: 155, stage: 1, collected: false, targetOuter: 300, targetInner: 60 },
+  { x: 1040, y: 355, stage: 2, collected: false, targetOuter: 120, targetInner: 240 },
+  { x: 720, y: 615, stage: 3, collected: false, targetOuter: 210, targetInner: 330 }
 ];
 
 const rivals = [
@@ -180,6 +188,9 @@ function formatTime(ms) {
 }
 
 function resetRace() {
+  beginnerMode = selectedLevel === 1;
+  player.maxSpeed = beginnerMode ? 270 : 330;
+  player.turnSpeed = beginnerMode ? 2.8 : 2.25;
   player.x = 170; player.y = H / 2 + 42; player.angle = 0;
   player.speed = 0; player.angleVelocity = 0; player.nitro = 100; player.lap = 1;
   player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
@@ -190,16 +201,18 @@ function resetRace() {
   polarityBlocks.forEach(block => { block.collected = false; });
   racingBridges.forEach(bridge => { bridge.unlocked = false; });
   skyPortals.forEach(portal => { portal.cooldown = 0; portal.openPulse = 0; });
+  planisphereNodes.forEach(node => { node.collected = false; });
   starWheel.outer = 42;
   starWheel.middle = -28;
   starWheel.inner = 155;
   starWheel.revealed = false;
   starWheel.pulse = 0;
+  starWheel.advancedStage = 0;
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
     r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
     r.angle = 0;
-    r.speed = beginnerMode ? [145, 138, 132][i] : 185 - i * 8;
+    r.speed = beginnerMode ? [145, 138, 132][i] : [215, 205, 198][i];
     r.lap = 1;
     r.progress = 0;
   });
@@ -353,6 +366,23 @@ function update(dt) {
     }
   });
 
+  if (!beginnerMode) {
+    planisphereNodes.forEach(node => {
+      if (node.collected) return;
+      const dx = player.x - node.x;
+      const dy = player.y - node.y;
+      if (dx * dx + dy * dy < 31 * 31) {
+        node.collected = true;
+        starWheel.advancedStage = node.stage;
+        starWheel.target = node.targetOuter;
+        player.spinCharge = 100;
+        player.nitro = 100;
+        lapFlash = 1;
+        shake = 8;
+      }
+    });
+  }
+
   updateSkyPortals(dt);
   updateBeginnerCheckpoints();
 
@@ -425,6 +455,13 @@ function updateBeginnerCheckpoints() {
     ui.guideText.textContent = "Activate an open sky portal before the finish";
     return;
   }
+  if (!beginnerMode && checkpoint.label === "FINISH LINE") {
+    const conditions = skyPortalConditions();
+    if (!conditions.open || !planisphereNodes.every(node => node.collected)) {
+      ui.guideText.textContent = "Complete all three planisphere nodes";
+      return;
+    }
+  }
 
   player.checkpointIndex++;
   lapFlash = 1;
@@ -452,11 +489,16 @@ function finishRace() {
   player.finished = true;
   document.getElementById("finishTime").textContent = `Final time ${formatTime(raceTime)}`;
   const position = getPosition();
-  document.getElementById("finishEyebrow").textContent = position === 1 ? "LEVEL 1 · QUARRY CONQUERED" : "LEVEL 1 · CIRCUIT COMPLETE";
+  document.getElementById("finishEyebrow").textContent =
+    position === 1
+      ? `LEVEL ${selectedLevel} · QUARRY CONQUERED`
+      : `LEVEL ${selectedLevel} · CIRCUIT COMPLETE`;
   document.getElementById("finishTitle").textContent = position === 1 ? "VICTORY" : `P${position} FINISH`;
   document.getElementById("victoryCheckpoints").textContent =
     `${levelOneCheckpoints.length} / ${levelOneCheckpoints.length}`;
   document.getElementById("victoryPosition").textContent = `P${position}`;
+  document.querySelector(".victory-stats div strong").textContent =
+    String(selectedLevel).padStart(2, "0");
   ui.finishOverlay.classList.remove("hidden");
 }
 
@@ -506,6 +548,31 @@ function updateStarWheel(dt) {
 
 function lockStarWheel() {
   if (starWheel.revealed) return;
+  if (!beginnerMode) {
+    const currentNode = planisphereNodes.find(node => node.stage === starWheel.advancedStage);
+    const allNodesCollected = planisphereNodes.every(node => node.collected);
+    if (!allNodesCollected) {
+      ui.starStatus.textContent = `NODE ${starWheel.advancedStage || 0} / 3`;
+      starWheel.pulse = .35;
+      return;
+    }
+    const stage3 = planisphereNodes[2];
+    const outerAligned = wheelOffset(starWheel.outer) < 10;
+    const middleAligned = wheelOffset(starWheel.middle) < 10;
+    const innerAligned = Math.abs(normalizeAngle(starWheel.inner - stage3.targetInner)) < 10;
+    if (outerAligned && middleAligned && innerAligned) {
+      starWheel.revealed = true;
+      starWheel.pulse = 1;
+      player.nitro = 100;
+      player.spinCharge = 100;
+      ui.starStatus.textContent = "TRI-CONSTELLATION";
+    } else {
+      starWheel.pulse = .35;
+      ui.starStatus.textContent = "ROTATE NODE III";
+    }
+    return;
+  }
+
   const aligned = wheelOffset(starWheel.outer) < 14 &&
     wheelOffset(starWheel.middle) < 14 &&
     wheelOffset(starWheel.inner) < 14;
@@ -541,6 +608,20 @@ function updateBeginnerGuide() {
   ui.guideText.textContent = "Follow the glowing arrows — finish the lap";
 }
 
+function updateAdvancedGuide() {
+  if (beginnerMode) return;
+  const nextNode = planisphereNodes.find(node => !node.collected);
+  if (nextNode) {
+    ui.guideText.textContent = `Activate Planisphere Node ${nextNode.stage}`;
+  } else if (!starWheel.revealed) {
+    ui.guideText.textContent = "Align all rings · Lock constellation";
+  } else if (!racingBridges.every(bridge => bridge.unlocked)) {
+    ui.guideText.textContent = "Match polarity to stabilize both bridges";
+  } else {
+    ui.guideText.textContent = "Sky portals open · cross the finish";
+  }
+}
+
 function updateUI() {
   ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
   ui.nitro.style.width = `${player.nitro}%`;
@@ -569,6 +650,7 @@ function updateUI() {
     marker.classList.toggle("active", i < player.checkpointIndex);
   });
   updateBeginnerGuide();
+  updateAdvancedGuide();
 }
 
 function draw() {
@@ -578,6 +660,7 @@ function draw() {
   drawGround();
   drawTrack();
   drawLevelOneCheckpoints();
+  drawPlanisphereNodes();
   drawBeginnerGuideRoute();
   drawSkyPortals();
   drawRacingBridges();
@@ -613,6 +696,37 @@ function drawBeginnerGuideRoute() {
     ctx.restore();
   }
   ctx.restore();
+}
+
+function drawPlanisphereNodes() {
+  if (beginnerMode) return;
+  planisphereNodes.forEach(node => {
+    ctx.save();
+    ctx.translate(node.x, node.y);
+    ctx.rotate(performance.now() * (.001 + node.stage * .0003));
+    ctx.strokeStyle = node.collected ? "#72bcb5" : "#ffd19d";
+    ctx.shadowColor = node.collected ? "#78d8d3" : "#ff9a55";
+    ctx.shadowBlur = node.collected ? 18 : 24;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 27, 27, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = node.collected ? "#5e9b96" : "#c96f3d";
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#eefafa";
+    ctx.font = '700 10px "Oxanium", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(node.stage), 0, 1);
+    ctx.restore();
+  });
 }
 
 function drawLevelOneCheckpoints() {
@@ -1251,6 +1365,19 @@ document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);
 document.getElementById("pauseButton").addEventListener("click", togglePause);
 document.getElementById("resumeButton").addEventListener("click", togglePause);
+document.querySelectorAll("[data-level]").forEach(button => {
+  button.addEventListener("click", () => {
+    selectedLevel = Number(button.dataset.level);
+    beginnerMode = selectedLevel === 1;
+    document.querySelectorAll("[data-level]").forEach(option => {
+      option.classList.toggle("active", option === button);
+    });
+    document.getElementById("levelButton").textContent = `LEVEL ${selectedLevel}`;
+  });
+});
+document.getElementById("levelButton").addEventListener("click", () => {
+  ui.startOverlay.classList.remove("hidden");
+});
 
 function togglePause() {
   if (state === "racing" || state === "countdown") {
