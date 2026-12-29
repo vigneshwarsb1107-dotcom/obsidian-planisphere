@@ -15,6 +15,8 @@ const ui = {
     document.getElementById("assemblyTwo"),
     document.getElementById("assemblyThree")
   ],
+  starWheel: document.getElementById("starWheel"),
+  starStatus: document.getElementById("starStatus"),
   startOverlay: document.getElementById("startOverlay"),
   pauseOverlay: document.getElementById("pauseOverlay"),
   finishOverlay: document.getElementById("finishOverlay")
@@ -30,6 +32,15 @@ let countdownTimer = 0;
 let countdownValue = 3;
 let shake = 0;
 let lapFlash = 0;
+
+const starWheel = {
+  outer: 42,
+  middle: -28,
+  inner: 155,
+  revealed: false,
+  pulse: 0,
+  target: 0
+};
 
 const track = {
   cx: W / 2,
@@ -101,6 +112,11 @@ function resetRace() {
   player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
   vitricEdges.forEach(edge => { edge.collected = false; });
+  starWheel.outer = 42;
+  starWheel.middle = -28;
+  starWheel.inner = 155;
+  starWheel.revealed = false;
+  starWheel.pulse = 0;
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
     r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
@@ -129,6 +145,7 @@ function update(dt) {
       }
     }
     updateRivals(dt);
+    updateStarWheel(dt);
     return;
   }
   if (state !== "racing") return;
@@ -136,6 +153,7 @@ function update(dt) {
   raceTime += dt * 1000;
   lapFlash = Math.max(0, lapFlash - dt);
   shake = Math.max(0, shake - dt * 20);
+  updateStarWheel(dt);
 
   const forward = keys.ArrowUp || keys.KeyW;
   const back = keys.ArrowDown || keys.KeyS;
@@ -277,6 +295,55 @@ function getPosition() {
     if ((r.lap - 1 + r.progress) > (player.lap - 1 + player.progress)) position++;
   });
   return position;
+}
+
+function normalizeAngle(angle) {
+  return ((angle % 360) + 360) % 360;
+}
+
+function wheelOffset(angle) {
+  return Math.min(
+    normalizeAngle(angle - starWheel.target),
+    normalizeAngle(starWheel.target - angle)
+  );
+}
+
+function updateStarWheel(dt) {
+  starWheel.middle = normalizeAngle(starWheel.middle + dt * 18);
+  starWheel.pulse = Math.max(0, starWheel.pulse - dt);
+
+  const outerAligned = wheelOffset(starWheel.outer) < 14;
+  const middleAligned = wheelOffset(starWheel.middle) < 14;
+  const innerAligned = wheelOffset(starWheel.inner) < 14;
+  const aligned = outerAligned && middleAligned && innerAligned;
+
+  if (starWheel.revealed) {
+    ui.starStatus.textContent = "CONSTELLATION";
+  } else if (aligned) {
+    ui.starStatus.textContent = "ALIGNED";
+  } else {
+    ui.starStatus.textContent = "SEEK SIGNAL";
+  }
+
+  drawStarWheel(aligned);
+}
+
+function lockStarWheel() {
+  if (starWheel.revealed) return;
+  const aligned = wheelOffset(starWheel.outer) < 14 &&
+    wheelOffset(starWheel.middle) < 14 &&
+    wheelOffset(starWheel.inner) < 14;
+
+  if (aligned) {
+    starWheel.revealed = true;
+    starWheel.pulse = 1;
+    player.nitro = 100;
+    player.spinCharge = 100;
+    ui.starStatus.textContent = "CONSTELLATION";
+  } else {
+    starWheel.pulse = .35;
+    ui.starStatus.textContent = "MISALIGNED";
+  }
 }
 
 function updateUI() {
@@ -472,6 +539,101 @@ function drawObstacles() {
   });
 }
 
+function drawStarWheel(aligned) {
+  const starCtx = ui.starWheel.getContext("2d");
+  const sw = ui.starWheel.width;
+  const sh = ui.starWheel.height;
+  const cx = sw / 2;
+  const cy = sh / 2;
+  starCtx.clearRect(0, 0, sw, sh);
+
+  const base = starCtx.createRadialGradient(cx, cy, 8, cx, cy, 82);
+  base.addColorStop(0, "#111719");
+  base.addColorStop(1, "#080a0b");
+  starCtx.fillStyle = base;
+  starCtx.beginPath();
+  starCtx.arc(cx, cy, 82, 0, Math.PI * 2);
+  starCtx.fill();
+
+  const constellation = [
+    [0, -38], [22, -21], [34, 4], [18, 31],
+    [-8, 38], [-30, 16], [-24, -14], [0, -38]
+  ];
+  const constellationAlpha = starWheel.revealed ? 1 : aligned ? .72 : .12;
+  starCtx.save();
+  starCtx.globalAlpha = constellationAlpha;
+  starCtx.strokeStyle = "#a8ddd8";
+  starCtx.lineWidth = starWheel.revealed ? 2 : 1;
+  starCtx.shadowColor = "#80d8d4";
+  starCtx.shadowBlur = starWheel.revealed ? 10 : 2;
+  starCtx.beginPath();
+  constellation.forEach(([x, y], i) => {
+    if (i === 0) starCtx.moveTo(cx + x, cy + y);
+    else starCtx.lineTo(cx + x, cy + y);
+  });
+  starCtx.stroke();
+  constellation.forEach(([x, y], i) => {
+    starCtx.fillStyle = i % 2 ? "#eafffb" : "#82bbb8";
+    starCtx.beginPath();
+    starCtx.arc(cx + x, cy + y, i === 0 ? 3.5 : 2.5, 0, Math.PI * 2);
+    starCtx.fill();
+  });
+  starCtx.restore();
+
+  const rings = [
+    { inner: 58, outer: 78, angle: starWheel.outer },
+    { inner: 38, outer: 54, angle: starWheel.middle },
+    { inner: 18, outer: 34, angle: starWheel.inner }
+  ];
+
+  rings.forEach((ring, ringIndex) => {
+    const apertureWidth = 24;
+    for (let i = 0; i < 72; i++) {
+      const a1 = i / 72 * Math.PI * 2;
+      const a2 = (i + 1) / 72 * Math.PI * 2;
+      const degree = normalizeAngle(a1 * 180 / Math.PI);
+      const apertureCenter = normalizeAngle(ring.angle);
+      const maskTarget = apertureCenter;
+      const angleOffset = normalizeAngle(degree - normalizeAngle(maskTarget));
+      if (Math.min(angleOffset, 360 - angleOffset) < apertureWidth) continue;
+
+      starCtx.fillStyle = ringIndex === 0
+        ? "rgba(46,57,58,.97)"
+        : ringIndex === 1
+          ? "rgba(24,34,35,.98)"
+          : "rgba(12,18,19,.99)";
+      starCtx.beginPath();
+      starCtx.arc(cx, cy, ring.outer, a1, a2);
+      starCtx.arc(cx, cy, ring.inner, a2, a1, true);
+      starCtx.closePath();
+      starCtx.fill();
+    }
+
+    starCtx.strokeStyle = ringIndex === 0 ? "#89aaa9" : "#526665";
+    starCtx.lineWidth = 1;
+    starCtx.beginPath();
+    starCtx.arc(cx, cy, ring.outer, 0, Math.PI * 2);
+    starCtx.stroke();
+  });
+
+  starCtx.fillStyle = "#b8e8e3";
+  starCtx.beginPath();
+  starCtx.arc(cx, cy, 5, 0, Math.PI * 2);
+  starCtx.fill();
+  starCtx.strokeStyle = "#516867";
+  starCtx.beginPath();
+  starCtx.arc(cx, cy, 10, 0, Math.PI * 2);
+  starCtx.stroke();
+
+  if (starWheel.pulse > 0) {
+    starCtx.strokeStyle = `rgba(170,255,242,${starWheel.pulse})`;
+    starCtx.lineWidth = 3;
+    starCtx.beginPath();
+    starCtx.arc(cx, cy, 84 + (1 - starWheel.pulse) * 18, 0, Math.PI * 2);
+    starCtx.stroke();
+  }
+}
+
 function drawCar(x, y, angle, color, isPlayer) {
   ctx.save();
   ctx.translate(x, y);
@@ -576,7 +738,12 @@ function loop(timestamp) {
 }
 
 window.addEventListener("keydown", e => {
-  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE"].includes(e.code)) e.preventDefault();
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC"].includes(e.code)) e.preventDefault();
+  if (e.code === "KeyZ") starWheel.outer = normalizeAngle(starWheel.outer - 6);
+  if (e.code === "KeyX") starWheel.outer = normalizeAngle(starWheel.outer + 6);
+  if (e.code === "KeyV") starWheel.inner = normalizeAngle(starWheel.inner - 6);
+  if (e.code === "KeyB") starWheel.inner = normalizeAngle(starWheel.inner + 6);
+  if (e.code === "KeyC" && !e.repeat) lockStarWheel();
   keys[e.code] = true;
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
@@ -597,6 +764,18 @@ document.querySelectorAll("[data-key]").forEach(button => {
   button.addEventListener("pointerleave", release);
 });
 
+document.querySelectorAll("[data-wheel]").forEach(button => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.wheel;
+    if (action === "outer-left") starWheel.outer = normalizeAngle(starWheel.outer - 12);
+    if (action === "outer-right") starWheel.outer = normalizeAngle(starWheel.outer + 12);
+    if (action === "inner-left") starWheel.inner = normalizeAngle(starWheel.inner - 12);
+    if (action === "inner-right") starWheel.inner = normalizeAngle(starWheel.inner + 12);
+  });
+});
+
+document.getElementById("starLock").addEventListener("click", lockStarWheel);
+
 document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);
 document.getElementById("pauseButton").addEventListener("click", togglePause);
@@ -613,4 +792,5 @@ function togglePause() {
 }
 
 updateUI();
+updateStarWheel(0);
 requestAnimationFrame(loop);

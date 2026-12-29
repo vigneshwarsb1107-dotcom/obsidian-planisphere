@@ -67,6 +67,21 @@
         </div>
       </div>
 
+      <div class="star-wheel-panel">
+        <div class="star-wheel-heading">
+          <span>STAR WHEEL</span>
+          <strong id="starStatus">SEEK SIGNAL</strong>
+        </div>
+        <canvas id="starWheel" width="180" height="180" aria-label="Rotating star wheel alignment puzzle"></canvas>
+        <div class="star-wheel-controls">
+          <button data-wheel="outer-left" aria-label="Rotate outer ring left">‹</button>
+          <button data-wheel="outer-right" aria-label="Rotate outer ring right">›</button>
+          <button class="star-lock" id="starLock" aria-label="Lock star wheels">LOCK</button>
+          <button data-wheel="inner-left" aria-label="Rotate inner ring left">‹</button>
+          <button data-wheel="inner-right" aria-label="Rotate inner ring right">›</button>
+        </div>
+      </div>
+
       <div id="countdown" class="countdown" aria-live="polite"></div>
 
       <div id="startOverlay" class="overlay">
@@ -75,7 +90,7 @@
           <h2>THE QUARRY IS LIVE</h2>
           <p>Outrun the rival drivers through the volcanic glass mine.</p>
           <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
-          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>Q</kbd><b>SPIN EDGE</b><kbd>SPACE</kbd><b>NITRO</b></div>
+          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>Z/X</kbd><b>OUTER</b><kbd>V/B</kbd><b>INNER</b><kbd>C</kbd><b>LOCK</b></div>
         </div>
       </div>
 
