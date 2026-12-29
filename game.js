@@ -60,6 +60,12 @@ let mouseAccelerating = false;
 const glassParticles = [];
 const constellationParticles = [];
 let portalTransition = 0;
+let audioContext = null;
+let audioMaster = null;
+let audioMuted = false;
+let musicTimer = null;
+let musicStep = 0;
+let collisionSoundCooldown = 0;
 
 const starWheel = {
   outer: 42,
@@ -225,6 +231,91 @@ function pointToSegmentDistance(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function ensureAudio() {
+  if (audioContext) {
+    if (audioContext.state === "suspended") audioContext.resume();
+    return;
+  }
+  const AudioEngine = window.AudioContext || window.webkitAudioContext;
+  if (!AudioEngine) return;
+  audioContext = new AudioEngine();
+  audioMaster = audioContext.createGain();
+  audioMaster.gain.value = audioMuted ? 0 : .32;
+  audioMaster.connect(audioContext.destination);
+}
+
+function playTone(frequency, duration, type = "sine", volume = .12, slideTo = null) {
+  if (audioMuted) return;
+  ensureAudio();
+  if (!audioContext || !audioMaster) return;
+  const now = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+  if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+  oscillator.connect(gain);
+  gain.connect(audioMaster);
+  oscillator.start(now);
+  oscillator.stop(now + duration);
+}
+
+function playNoise(duration = .18, volume = .09) {
+  if (audioMuted) return;
+  ensureAudio();
+  if (!audioContext || !audioMaster) return;
+  const length = Math.floor(audioContext.sampleRate * duration);
+  const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+  }
+  const source = audioContext.createBufferSource();
+  const gain = audioContext.createGain();
+  gain.gain.value = volume;
+  source.buffer = buffer;
+  source.connect(gain);
+  gain.connect(audioMaster);
+  source.start();
+}
+
+function playCollisionSound() {
+  if (collisionSoundCooldown > 0) return;
+  collisionSoundCooldown = .35;
+  playNoise(.16, .12);
+  playTone(90, .22, "square", .08, 38);
+}
+
+function playPortalSound() {
+  playTone(180, .55, "sine", .11, 720);
+  playTone(360, .42, "triangle", .06, 900);
+}
+
+function playBridgeSound() {
+  playTone(220, .25, "triangle", .1, 440);
+  playTone(440, .38, "sine", .08, 880);
+}
+
+function playCheckpointSound() {
+  playTone(440, .12, "triangle", .08, 660);
+  setTimeout(() => playTone(660, .18, "triangle", .07, 880), 70);
+}
+
+function startMusic() {
+  ensureAudio();
+  if (musicTimer || !audioContext) return;
+  musicTimer = setInterval(() => {
+    if (audioMuted || state !== "racing") return;
+    const bassNotes = [55, 55, 65.41, 55, 73.42, 65.41, 49, 55];
+    const beat = musicStep % bassNotes.length;
+    playTone(bassNotes[beat], .16, "triangle", .035);
+    if (musicStep % 2 === 0) playNoise(.035, .018);
+    musicStep++;
+  }, 180);
+}
+
 function spawnGlassBurst(x, y, count = 12, color = "#a7dad5") {
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -298,6 +389,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
     player.y = oldY;
     player.speed *= -0.16;
     shake = Math.max(shake, impulse);
+    playCollisionSound();
     spawnGlassBurst(player.x, player.y, 10, "#9fcfc9");
     return true;
   }
@@ -311,6 +403,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
       player.nitro = Math.max(0, player.nitro - 12);
       player.spinCharge = Math.max(0, player.spinCharge - 20);
       shake = Math.max(shake, 12);
+      playCollisionSound();
       spawnGlassBurst(player.x, player.y, 14);
       return true;
     }
@@ -324,6 +417,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
       player.speed *= -0.12;
       rival.speed *= 0.82;
       shake = Math.max(shake, 9);
+      playCollisionSound();
       return true;
     }
   }
@@ -431,6 +525,8 @@ function resetRace() {
   ui.finishOverlay.classList.add("hidden");
   ui.pauseOverlay.classList.add("hidden");
   ui.startOverlay.classList.add("hidden");
+  ensureAudio();
+  startMusic();
 }
 
 function update(dt) {
@@ -452,6 +548,7 @@ function update(dt) {
   if (state !== "racing") return;
 
   raceTime += dt * 1000;
+  collisionSoundCooldown = Math.max(0, collisionSoundCooldown - dt);
   lapFlash = Math.max(0, lapFlash - dt);
   shake = Math.max(0, shake - dt * 20);
   portalTransition = Math.max(0, portalTransition - dt);
@@ -526,6 +623,7 @@ function update(dt) {
         player.speed *= -.35;
         player.nitro = Math.max(0, player.nitro - 10);
         shake = 10;
+        playCollisionSound();
       }
     });
 
@@ -585,6 +683,7 @@ function update(dt) {
       bridge.unlocked = true;
       player.polarityCharge = 100;
       player.spinCharge = Math.min(100, player.spinCharge + 25);
+      playBridgeSound();
       shake = 5;
     }
   });
@@ -657,6 +756,7 @@ function updateSkyPortals(dt) {
       player.x = destination.x;
       player.y = destination.y;
       portalTransition = .7;
+      playPortalSound();
       spawnConstellationBurst(destination.x, destination.y, 24);
       spawnGlassBurst(player.x, player.y, 16, "#cffff7");
       player.speed = Math.max(player.speed, 260);
@@ -694,6 +794,7 @@ function updateBeginnerCheckpoints() {
   player.checkpointIndex++;
   lapFlash = 1;
   shake = 5;
+  playCheckpointSound();
   if (checkpoint.label === "FINISH LINE") {
     finishRace();
   }
@@ -715,6 +816,9 @@ function updateRivals(dt) {
 function finishRace() {
   state = "finished";
   player.finished = true;
+  playTone(440, .18, "triangle", .1, 660);
+  setTimeout(() => playTone(660, .22, "triangle", .09, 880), 120);
+  setTimeout(() => playTone(880, .55, "sine", .08, 1320), 260);
   document.getElementById("finishTime").textContent = `Final time ${formatTime(raceTime)}`;
   const position = getPosition();
   document.getElementById("finishEyebrow").textContent =
@@ -807,6 +911,7 @@ function lockStarWheel() {
       starWheel.pulse = 1;
       player.nitro = 100;
       player.spinCharge = 100;
+      playPortalSound();
       spawnConstellationBurst(player.x, player.y, 32);
       ui.starStatus.textContent = "TRI-CONSTELLATION";
     } else {
@@ -1826,6 +1931,16 @@ document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);
 document.getElementById("pauseButton").addEventListener("click", togglePause);
 document.getElementById("resumeButton").addEventListener("click", togglePause);
+document.getElementById("audioButton").addEventListener("click", () => {
+  ensureAudio();
+  audioMuted = !audioMuted;
+  if (audioMaster) audioMaster.gain.value = audioMuted ? 0 : .32;
+  const button = document.getElementById("audioButton");
+  button.classList.toggle("muted", audioMuted);
+  button.textContent = audioMuted ? "×" : "♪";
+  button.setAttribute("aria-label", audioMuted ? "Unmute audio" : "Mute audio");
+  if (!audioMuted) playTone(440, .12, "triangle", .08, 660);
+});
 document.querySelectorAll("[data-level]").forEach(button => {
   button.addEventListener("click", () => {
     selectedLevel = Number(button.dataset.level);

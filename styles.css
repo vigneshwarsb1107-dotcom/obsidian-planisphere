@@ -93,6 +93,8 @@ body {
   letter-spacing: 1px;
   cursor: pointer;
 }
+.audio-button { margin-right: 4px; color: #bfe8e4; }
+.audio-button.muted { color: #737f7e; text-decoration: line-through; }
 
 .game-frame { position: relative; min-height: 0; overflow: hidden; background: #17120f; }
 canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
