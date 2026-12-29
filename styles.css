@@ -141,6 +141,28 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
 .timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
 
+.assembly-panel {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  width: 190px;
+  padding: 9px 11px;
+  border-left: 2px solid #78abb0;
+  background: rgba(10,12,13,.76);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.assembly-heading { display: flex; justify-content: space-between; align-items: center; }
+.assembly-heading span { color: #9ba8a8; font-size: 8px; letter-spacing: 1.5px; }
+.assembly-heading strong { color: #b6f1ed; font: 700 15px "Oxanium", sans-serif; }
+.assembly-rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 7px 0; }
+.assembly-rings i { height: 5px; border: 1px solid #526164; transform: skewX(-20deg); }
+.assembly-rings i.active { border-color: #a8e5df; background: #65b0b2; box-shadow: 0 0 8px rgba(101,176,178,.7); }
+.spin-meter { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 6px; }
+.spin-meter span { color: #aeb6b6; font-size: 8px; letter-spacing: 2px; }
+.spin-meter div { height: 4px; background: #353d3e; }
+.spin-meter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #66aeb1, #e0fffa); box-shadow: 0 0 7px #78c1c2; }
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -203,6 +225,7 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .status-item strong { font-size: 20px; }
   .speedometer { transform: scale(.72); transform-origin: left bottom; left: 12px; bottom: 12px; }
   .timing { right: 10px; top: 10px; }
+  .assembly-panel { right: 10px; bottom: 10px; width: 150px; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {
@@ -234,6 +257,13 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
     border-color: rgba(255,154,60,.8);
     color: #ffad66;
     font-size: 11px;
+  }
+  .touch-controls .touch-spin {
+    width: 54px;
+    height: 54px;
+    border-color: rgba(120,200,197,.75);
+    color: #a7e4df;
+    font-size: 9px;
   }
   .speedometer { z-index: 2; }
 }

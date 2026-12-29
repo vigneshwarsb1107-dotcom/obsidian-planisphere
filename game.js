@@ -8,6 +8,13 @@ const ui = {
   position: document.getElementById("position"),
   timer: document.getElementById("timer"),
   countdown: document.getElementById("countdown"),
+  spin: document.getElementById("spinFill"),
+  assemblyLevel: document.getElementById("assemblyLevel"),
+  assemblyRings: [
+    document.getElementById("assemblyOne"),
+    document.getElementById("assemblyTwo"),
+    document.getElementById("assemblyThree")
+  ],
   startOverlay: document.getElementById("startOverlay"),
   pauseOverlay: document.getElementById("pauseOverlay"),
   finishOverlay: document.getElementById("finishOverlay")
@@ -37,8 +44,18 @@ const player = {
   x: 170, y: H / 2 + 42, angle: 0, speed: 0,
   maxSpeed: 330, accel: 190, brake: 260, turnSpeed: 2.5,
   angleVelocity: 0,
+  spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
   nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
 };
+
+const vitricEdges = [
+  { x: 760, y: 205, collected: false },
+  { x: 1080, y: 350, collected: false },
+  { x: 830, y: 580, collected: false },
+  { x: 390, y: 500, collected: false },
+  { x: 520, y: 260, collected: false },
+  { x: 985, y: 180, collected: false }
+];
 
 const rivals = [
   { x: 205, y: H / 2 - 8, angle: 0, speed: 185, lap: 1, progress: 0, color: "#d8edf0", name: "VANTA" },
@@ -81,7 +98,9 @@ function formatTime(ms) {
 function resetRace() {
   player.x = 170; player.y = H / 2 + 42; player.angle = 0;
   player.speed = 0; player.angleVelocity = 0; player.nitro = 100; player.lap = 1;
+  player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
+  vitricEdges.forEach(edge => { edge.collected = false; });
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
     r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
@@ -123,9 +142,23 @@ function update(dt) {
   const left = keys.ArrowLeft || keys.KeyA;
   const right = keys.ArrowRight || keys.KeyD;
   const boosting = (keys.Space || keys.ShiftLeft) && player.nitro > 0 && player.speed > 40;
+  const edgeSpinning = (keys.KeyQ || keys.KeyE) && player.spinCharge >= 18;
+
+  player.drifting = !edgeSpinning && Math.abs(player.angleVelocity) > 0.42 &&
+    Math.abs(player.speed) > 150 && (left || right);
+  if (player.drifting) {
+    player.spinCharge = Math.min(100, player.spinCharge + 22 * dt);
+  }
+
+  if (edgeSpinning) {
+    player.spinCharge = Math.max(0, player.spinCharge - 32 * dt);
+    player.spinPulse = 1;
+  } else {
+    player.spinPulse = Math.max(0, player.spinPulse - dt * 2);
+  }
 
   const targetSpeed = forward
-    ? player.maxSpeed + (boosting ? 95 : 0)
+    ? player.maxSpeed + (player.assembly - 1) * 18 + (boosting ? 95 : 0) + (edgeSpinning ? 105 : 0)
     : back
       ? -70
       : 0;
@@ -143,7 +176,10 @@ function update(dt) {
   } else {
     player.nitro = Math.min(100, player.nitro + 8 * dt);
   }
-  player.speed = Math.max(-70, Math.min(player.maxSpeed + (boosting ? 95 : 0), player.speed));
+  player.speed = Math.max(-70, Math.min(
+    player.maxSpeed + (player.assembly - 1) * 18 + (boosting ? 95 : 0) + (edgeSpinning ? 105 : 0),
+    player.speed
+  ));
 
   const steerInput = (right ? 1 : 0) - (left ? 1 : 0);
   const speedRatio = Math.min(1, Math.abs(player.speed) / 220);
@@ -171,9 +207,28 @@ function update(dt) {
       player.x = oldX; player.y = oldY;
       player.speed *= -0.25;
       player.nitro = Math.max(0, player.nitro - 12);
+      player.spinCharge = Math.max(0, player.spinCharge - 20);
       shake = 12;
     }
   });
+
+  let collectedEdges = 0;
+  vitricEdges.forEach(edge => {
+    if (edge.collected) {
+      collectedEdges++;
+      return;
+    }
+    const dx = player.x - edge.x;
+    const dy = player.y - edge.y;
+    if (dx * dx + dy * dy < 25 * 25) {
+      edge.collected = true;
+      collectedEdges++;
+      player.spinCharge = Math.min(100, player.spinCharge + 35);
+      player.nitro = Math.min(100, player.nitro + 20);
+      lapFlash = 1;
+    }
+  });
+  player.assembly = Math.min(3, 1 + Math.floor(collectedEdges / 2));
 
   const trackAngle = Math.atan2(player.y - track.cy, player.x - track.cx);
   const normalized = (trackAngle + Math.PI * 2) % (Math.PI * 2);
@@ -227,6 +282,11 @@ function getPosition() {
 function updateUI() {
   ui.speed.textContent = Math.round(Math.abs(player.speed) * .78);
   ui.nitro.style.width = `${player.nitro}%`;
+  ui.spin.style.width = `${player.spinCharge}%`;
+  ui.assemblyLevel.textContent = ["I", "II", "III"][player.assembly - 1];
+  ui.assemblyRings.forEach((ring, i) => {
+    ring.classList.toggle("active", i < player.assembly);
+  });
   ui.lap.innerHTML = `${Math.min(player.lap, 3)}<span>/3</span>`;
   const position = getPosition();
   ui.position.innerHTML = `${position}<span>/4</span>`;
@@ -239,6 +299,7 @@ function draw() {
 
   drawGround();
   drawTrack();
+  drawVitricEdges();
   drawObstacles();
   rivals.forEach(r => drawCar(r.x, r.y, r.angle, r.color, false));
   drawCar(player.x, player.y, player.angle, "#f05a32", true);
@@ -372,6 +433,30 @@ function drawQuarryDetails() {
   });
 }
 
+function drawVitricEdges() {
+  vitricEdges.forEach((edge, i) => {
+    if (edge.collected) return;
+    ctx.save();
+    ctx.translate(edge.x, edge.y);
+    ctx.rotate(performance.now() * .0015 + i);
+    ctx.shadowColor = "#80d8d4";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#a8ddd8";
+    ctx.strokeStyle = "#eafffb";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(12, -4);
+    ctx.lineTo(7, 14);
+    ctx.lineTo(-9, 9);
+    ctx.lineTo(-12, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
 function drawObstacles() {
   obstacles.forEach(o => {
     ctx.save();
@@ -440,6 +525,22 @@ function drawCar(x, y, angle, color, isPlayer) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
 
+    ctx.strokeStyle = "#94d9d4";
+    ctx.globalAlpha = .45 + player.spinPulse * .55;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 28 + player.assembly * 2, 20 + player.assembly * 2,
+      performance.now() * .003, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    if (player.drifting) {
+      ctx.fillStyle = "rgba(120,200,197,.42)";
+      ctx.beginPath();
+      ctx.ellipse(-18, 0, 12 + Math.abs(player.angleVelocity) * 4, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (keys.Space || keys.ShiftLeft) {
       ctx.fillStyle = "#ff6a2a";
       ctx.beginPath();
@@ -475,7 +576,7 @@ function loop(timestamp) {
 }
 
 window.addEventListener("keydown", e => {
-  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE"].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });

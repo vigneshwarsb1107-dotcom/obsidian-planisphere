@@ -53,6 +53,20 @@
         <strong id="timer">00:00.000</strong>
       </div>
 
+      <div class="assembly-panel">
+        <div class="assembly-heading">
+          <span>VITRIC-EDGE ASSEMBLY</span>
+          <strong id="assemblyLevel">I</strong>
+        </div>
+        <div class="assembly-rings">
+          <i id="assemblyOne"></i><i id="assemblyTwo"></i><i id="assemblyThree"></i>
+        </div>
+        <div class="spin-meter">
+          <span>SPIN</span>
+          <div><i id="spinFill"></i></div>
+        </div>
+      </div>
+
       <div id="countdown" class="countdown" aria-live="polite"></div>
 
       <div id="startOverlay" class="overlay">
@@ -61,7 +75,7 @@
           <h2>THE QUARRY IS LIVE</h2>
           <p>Outrun the rival drivers through the volcanic glass mine.</p>
           <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
-          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>SPACE</kbd><b>NITRO</b></div>
+          <div class="controls"><kbd>WASD</kbd><span>or</span><kbd>ARROWS</kbd><b>DRIVE</b><kbd>Q</kbd><b>SPIN EDGE</b><kbd>SPACE</kbd><b>NITRO</b></div>
         </div>
       </div>
 
@@ -89,6 +103,7 @@
         </div>
         <div class="touch-pedals">
           <button data-key="ArrowDown" aria-label="Brake">▼</button>
+          <button class="touch-spin" data-key="KeyQ" aria-label="Vitric edge spin">EDGE</button>
           <button class="touch-nitro" data-key="Space" aria-label="Nitro">N₂O</button>
           <button data-key="ArrowUp" aria-label="Accelerate">▲</button>
         </div>
