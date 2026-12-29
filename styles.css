@@ -433,6 +433,13 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .status-item strong { font-size: 20px; }
   .speedometer { transform: scale(.72); transform-origin: left bottom; left: 12px; bottom: 12px; }
   .timing { right: 10px; top: 10px; }
+  .race-hud {
+    top: 68px;
+    width: calc(100% - 20px);
+    height: 54px;
+    grid-template-columns: 48px 82px 1fr 70px 64px;
+  }
+  .race-hud > div { padding: 6px 5px; }
   .assembly-panel { right: 10px; bottom: 10px; width: 150px; }
   .star-wheel-panel { left: 10px; top: 10px; width: 126px; padding: 5px; }
   .star-wheel-heading span { font-size: 7px; letter-spacing: 1px; }
@@ -451,6 +458,9 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .checkpoint-panel { right: 10px; top: 128px; width: 150px; }
   .controls { display: none; }
   .mouse-controls { display: none; }
+  .checkpoint-panel,
+  .sky-portal-panel,
+  .assembly-panel { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {
     position: absolute;

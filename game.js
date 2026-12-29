@@ -49,7 +49,6 @@ const ui = {
 const W = canvas.width;
 const H = canvas.height;
 const keys = {};
-let state = "menu";
 const GAME_STATES = Object.freeze({
   MENU: "menu",
   COUNTDOWN: "countdown",
@@ -58,6 +57,7 @@ const GAME_STATES = Object.freeze({
   VICTORY: "victory",
   DEFEAT: "defeat"
 });
+let state = GAME_STATES.MENU;
 let lastTime = 0;
 let raceTime = 0;
 let countdownTimer = 0;
@@ -319,7 +319,7 @@ function startMusic() {
   ensureAudio();
   if (musicTimer || !audioContext) return;
   musicTimer = setInterval(() => {
-    if (audioMuted || state !== "racing") return;
+    if (audioMuted || state !== GAME_STATES.RACING) return;
     const bassNotes = [55, 55, 65.41, 55, 73.42, 65.41, 49, 55];
     const beat = musicStep % bassNotes.length;
     playTone(bassNotes[beat], .16, "triangle", .035);
@@ -556,7 +556,7 @@ function update(dt) {
       ui.countdown.textContent = countdownValue > 0 ? countdownValue : "GO!";
       if (countdownValue < 0) {
         ui.countdown.textContent = "";
-        state = "racing";
+        state = GAME_STATES.RACING;
       }
     }
     updateRivals(dt);
