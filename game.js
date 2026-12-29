@@ -106,6 +106,27 @@ const skyPortals = [
   { x: 880, y: 535, radius: 36, linkedIndex: 0, cooldown: 0, openPulse: 0 }
 ];
 
+const movingPlatforms = [
+  { x: 920, y: 265, baseX: 920, baseY: 265, range: 74, speed: 1.05, axis: "y", r: 20, phase: 0 },
+  { x: 560, y: 560, baseX: 560, baseY: 560, range: 82, speed: .78, axis: "x", r: 19, phase: 1.7 },
+  { x: 350, y: 270, baseX: 350, baseY: 270, range: 58, speed: 1.28, axis: "y", r: 17, phase: 3.2 }
+];
+
+const unstableBridgeSegments = [
+  { cx: 720, cy: 330, phase: 0, stable: true },
+  { cx: 760, cy: 330, phase: 1.1, stable: true },
+  { cx: 800, cy: 330, phase: 2.2, stable: true },
+  { cx: 840, cy: 330, phase: 3.3, stable: true },
+  { cx: 880, cy: 330, phase: 4.4, stable: true },
+  { cx: 920, cy: 330, phase: 5.5, stable: true }
+];
+
+const cleavagePlanes = [
+  { x: 510, y: 360, width: 150, height: 18, angle: -.18, timer: 0, state: "stable", fragments: [] },
+  { x: 840, y: 510, width: 155, height: 18, angle: .32, timer: 1.4, state: "stable", fragments: [] },
+  { x: 1010, y: 270, width: 130, height: 18, angle: -.38, timer: 2.8, state: "stable", fragments: [] }
+];
+
 const levelOneCheckpoints = [
   { x: 640, y: 150, label: "NORTH GATE" },
   { x: 1080, y: 372, label: "GLASS ARC" },
@@ -165,8 +186,18 @@ function isOnTrack(x, y) {
   const idx = (x - track.cx) / track.innerRX;
   const idy = (y - track.cy) / track.innerRY;
   const inner = idx * idx + idy * idy <= 1;
-  if (!inner && racingBridges.some(bridge => bridge.unlocked && pointToSegmentDistance(x, y, bridge.ax, bridge.ay, bridge.bx, bridge.by) < 18)) {
-    return true;
+  if (!inner) {
+    const crossingBridge = racingBridges.find(bridge =>
+      bridge.unlocked &&
+      pointToSegmentDistance(x, y, bridge.ax, bridge.ay, bridge.bx, bridge.by) < 18
+    );
+    if (crossingBridge) {
+      if (beginnerMode) return true;
+      return unstableBridgeSegments.some(segment =>
+        segment.stable &&
+        Math.hypot(x - segment.cx, y - segment.cy) < 24
+      );
+    }
   }
   return outer && !inner;
 }
@@ -178,6 +209,44 @@ function pointToSegmentDistance(px, py, ax, ay, bx, by) {
   if (lengthSquared === 0) return Math.hypot(px - ax, py - ay);
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function updateLevelTwoHazards(dt) {
+  movingPlatforms.forEach(platform => {
+    platform.phase += dt * platform.speed;
+    const offset = Math.sin(platform.phase) * platform.range;
+    platform.x = platform.baseX + (platform.axis === "x" ? offset : 0);
+    platform.y = platform.baseY + (platform.axis === "y" ? offset : 0);
+  });
+
+  unstableBridgeSegments.forEach((segment, i) => {
+    const cycle = (raceTime / 1000 + segment.phase) % 5;
+    segment.stable = cycle < 3.5;
+  });
+
+  cleavagePlanes.forEach((plane, i) => {
+    plane.timer -= dt;
+    if (plane.timer <= 0) {
+      if (plane.state === "stable") {
+        plane.state = "warning";
+        plane.timer = .75;
+      } else if (plane.state === "warning") {
+        plane.state = "shattered";
+        plane.timer = 1.25;
+        plane.fragments = Array.from({ length: 12 }, (_, fragmentIndex) => ({
+          x: (fragmentIndex - 6) * 11,
+          y: 0,
+          vx: (fragmentIndex - 6) * 8,
+          vy: -35 - (fragmentIndex % 4) * 12,
+          angle: fragmentIndex * .74
+        }));
+        shake = 10;
+      } else {
+        plane.state = "stable";
+        plane.timer = 3.2 + i * .7;
+      }
+    }
+  });
 }
 
 function formatTime(ms) {
@@ -201,6 +270,17 @@ function resetRace() {
   polarityBlocks.forEach(block => { block.collected = false; });
   racingBridges.forEach(bridge => { bridge.unlocked = false; });
   skyPortals.forEach(portal => { portal.cooldown = 0; portal.openPulse = 0; });
+  movingPlatforms.forEach((platform, i) => {
+    platform.x = platform.baseX;
+    platform.y = platform.baseY;
+    platform.phase = i * 1.7;
+  });
+  unstableBridgeSegments.forEach(segment => { segment.stable = true; });
+  cleavagePlanes.forEach((plane, i) => {
+    plane.timer = i * 1.4;
+    plane.state = "stable";
+    plane.fragments = [];
+  });
   planisphereNodes.forEach(node => { node.collected = false; });
   starWheel.outer = 42;
   starWheel.middle = -28;
@@ -248,6 +328,7 @@ function update(dt) {
   lapFlash = Math.max(0, lapFlash - dt);
   shake = Math.max(0, shake - dt * 20);
   updateStarWheel(dt);
+  if (!beginnerMode) updateLevelTwoHazards(dt);
 
   const forward = keys.ArrowUp || keys.KeyW;
   const back = keys.ArrowDown || keys.KeyS;
@@ -310,6 +391,35 @@ function update(dt) {
     player.y = oldY;
     player.speed *= -0.16;
     shake = 8;
+  }
+
+  if (!beginnerMode) {
+    movingPlatforms.forEach(platform => {
+      const dx = player.x - platform.x;
+      const dy = player.y - platform.y;
+      if (dx * dx + dy * dy < (platform.r + 13) ** 2) {
+        player.x = oldX;
+        player.y = oldY;
+        player.speed *= -.35;
+        player.nitro = Math.max(0, player.nitro - 10);
+        shake = 10;
+      }
+    });
+
+    cleavagePlanes.forEach(plane => {
+      if (plane.state !== "shattered") return;
+      const dx = player.x - plane.x;
+      const dy = player.y - plane.y;
+      const localX = dx * Math.cos(-plane.angle) - dy * Math.sin(-plane.angle);
+      const localY = dx * Math.sin(-plane.angle) + dy * Math.cos(-plane.angle);
+      if (Math.abs(localX) < plane.width / 2 && Math.abs(localY) < plane.height / 2 + 12) {
+        player.x = oldX;
+        player.y = oldY;
+        player.speed *= -.18;
+        player.nitro = Math.max(0, player.nitro - 18);
+        shake = 14;
+      }
+    });
   }
 
   obstacles.forEach(o => {
@@ -661,6 +771,7 @@ function draw() {
   drawTrack();
   drawLevelOneCheckpoints();
   drawPlanisphereNodes();
+  drawLevelTwoHazards();
   drawBeginnerGuideRoute();
   drawSkyPortals();
   drawRacingBridges();
@@ -671,6 +782,88 @@ function draw() {
   drawCar(player.x, player.y, player.angle, "#f05a32", true);
   drawVignette();
   ctx.restore();
+}
+
+function drawLevelTwoHazards() {
+  if (beginnerMode) return;
+
+  movingPlatforms.forEach(platform => {
+    ctx.save();
+    ctx.translate(platform.x, platform.y);
+    ctx.fillStyle = "#20292a";
+    ctx.strokeStyle = "#98c5c1";
+    ctx.shadowColor = "#78d8d3";
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, platform.r + 8, platform.r * .58, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ff9a55";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  unstableBridgeSegments.forEach(segment => {
+    ctx.save();
+    ctx.translate(segment.cx, segment.cy);
+    ctx.globalAlpha = segment.stable ? 1 : .18;
+    ctx.fillStyle = segment.stable ? "#536c6d" : "#17191a";
+    ctx.strokeStyle = segment.stable ? "#b6e7e2" : "#38403f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-18, -12, 36, 24, 5);
+    ctx.fill();
+    ctx.stroke();
+    if (!segment.stable) {
+      ctx.strokeStyle = "#ff7242";
+      ctx.beginPath();
+      ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  cleavagePlanes.forEach(plane => {
+    ctx.save();
+    ctx.translate(plane.x, plane.y);
+    ctx.rotate(plane.angle);
+    if (plane.state !== "shattered") {
+      ctx.fillStyle = plane.state === "warning"
+        ? "rgba(255,112,66,.38)"
+        : "rgba(126,170,168,.28)";
+      ctx.strokeStyle = plane.state === "warning" ? "#ff9a55" : "#a1d0cb";
+      ctx.lineWidth = plane.state === "warning" ? 3 : 1.5;
+      ctx.shadowColor = plane.state === "warning" ? "#ff5a24" : "transparent";
+      ctx.shadowBlur = plane.state === "warning" ? 14 : 0;
+      ctx.beginPath();
+      ctx.moveTo(-plane.width / 2, 0);
+      for (let i = 1; i < 9; i++) {
+        const x = -plane.width / 2 + plane.width * i / 8;
+        ctx.lineTo(x, (i % 2 ? -7 : 7));
+      }
+      ctx.lineTo(plane.width / 2, 0);
+      ctx.lineTo(plane.width / 2, plane.height);
+      ctx.lineTo(-plane.width / 2, plane.height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      plane.fragments.forEach(fragment => {
+        ctx.save();
+        ctx.translate(fragment.x, fragment.y);
+        ctx.rotate(fragment.angle);
+        ctx.fillStyle = "#87aaa7";
+        ctx.beginPath();
+        ctx.moveTo(-6, -5); ctx.lineTo(7, -2); ctx.lineTo(3, 7); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+    ctx.restore();
+  });
 }
 
 function drawBeginnerGuideRoute() {
