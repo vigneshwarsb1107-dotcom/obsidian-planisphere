@@ -57,6 +57,9 @@ let selectedLevel = 1;
 let beginnerMode = true;
 let mouseSteer = 0;
 let mouseAccelerating = false;
+const glassParticles = [];
+const constellationParticles = [];
+let portalTransition = 0;
 
 const starWheel = {
   outer: 42,
@@ -222,6 +225,61 @@ function pointToSegmentDistance(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function spawnGlassBurst(x, y, count = 12, color = "#a7dad5") {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 45 + Math.random() * 110;
+    glassParticles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: .4 + Math.random() * .55,
+      size: 2 + Math.random() * 5,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - .5) * 8,
+      color
+    });
+  }
+  if (glassParticles.length > 180) glassParticles.splice(0, glassParticles.length - 180);
+}
+
+function spawnConstellationBurst(x, y, count = 18) {
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * .3;
+    constellationParticles.push({
+      x, y,
+      vx: Math.cos(angle) * (35 + Math.random() * 55),
+      vy: Math.sin(angle) * (35 + Math.random() * 55),
+      life: .6 + Math.random() * .8,
+      size: 1.5 + Math.random() * 2.5
+    });
+  }
+  if (constellationParticles.length > 120) constellationParticles.splice(0, constellationParticles.length - 120);
+}
+
+function updateVisualParticles(dt) {
+  glassParticles.forEach(particle => {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vx *= Math.pow(.985, dt * 60);
+    particle.vy *= Math.pow(.985, dt * 60);
+    particle.angle += particle.spin * dt;
+  });
+  for (let i = glassParticles.length - 1; i >= 0; i--) {
+    if (glassParticles[i].life <= 0) glassParticles.splice(i, 1);
+  }
+
+  constellationParticles.forEach(particle => {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+  });
+  for (let i = constellationParticles.length - 1; i >= 0; i--) {
+    if (constellationParticles[i].life <= 0) constellationParticles.splice(i, 1);
+  }
+}
+
 function circlesOverlap(ax, ay, ar, bx, by, br) {
   const dx = bx - ax;
   const dy = by - ay;
@@ -240,6 +298,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
     player.y = oldY;
     player.speed *= -0.16;
     shake = Math.max(shake, impulse);
+    spawnGlassBurst(player.x, player.y, 10, "#9fcfc9");
     return true;
   }
 
@@ -252,6 +311,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
       player.nitro = Math.max(0, player.nitro - 12);
       player.spinCharge = Math.max(0, player.spinCharge - 20);
       shake = Math.max(shake, 12);
+      spawnGlassBurst(player.x, player.y, 14);
       return true;
     }
   }
@@ -292,6 +352,8 @@ function updateLevelTwoHazards(dt) {
       } else if (plane.state === "warning") {
         plane.state = "shattered";
         plane.timer = 1.25;
+        spawnGlassBurst(plane.x, plane.y, 18,
+          plane.required === "positive" ? "#ffc18a" : "#b9f5ef");
         plane.fragments = Array.from({ length: 12 }, (_, fragmentIndex) => ({
           x: (fragmentIndex - 6) * 11,
           y: 0,
@@ -329,6 +391,9 @@ function resetRace() {
   polarityBlocks.forEach(block => { block.collected = false; });
   racingBridges.forEach(bridge => { bridge.unlocked = false; });
   skyPortals.forEach(portal => { portal.cooldown = 0; portal.openPulse = 0; });
+  glassParticles.length = 0;
+  constellationParticles.length = 0;
+  portalTransition = 0;
   movingPlatforms.forEach((platform, i) => {
     platform.x = platform.baseX;
     platform.y = platform.baseY;
@@ -389,6 +454,8 @@ function update(dt) {
   raceTime += dt * 1000;
   lapFlash = Math.max(0, lapFlash - dt);
   shake = Math.max(0, shake - dt * 20);
+  portalTransition = Math.max(0, portalTransition - dt);
+  updateVisualParticles(dt);
   updateStarWheel(dt);
   if (!beginnerMode) updateLevelTwoHazards(dt);
 
@@ -532,6 +599,8 @@ function update(dt) {
         starWheel.target = node.targetOuter;
         player.spinCharge = 100;
         player.nitro = 100;
+        spawnGlassBurst(player.x, player.y, 18, "#ffd19d");
+        spawnConstellationBurst(player.x, player.y, 14);
         lapFlash = 1;
         shake = 8;
       }
@@ -587,6 +656,9 @@ function updateSkyPortals(dt) {
       const destination = skyPortals[portal.linkedIndex];
       player.x = destination.x;
       player.y = destination.y;
+      portalTransition = .7;
+      spawnConstellationBurst(destination.x, destination.y, 24);
+      spawnGlassBurst(player.x, player.y, 16, "#cffff7");
       player.speed = Math.max(player.speed, 260);
       player.nitro = 100;
       player.spinCharge = 100;
@@ -673,6 +745,7 @@ function normalizeAngle(angle) {
 function setPolarity(polarity) {
   player.polarity = polarity;
   player.polarityCharge = Math.min(100, player.polarityCharge + 35);
+  spawnGlassBurst(player.x, player.y, 6, polarity === "positive" ? "#ffc18a" : "#b9f5ef");
 }
 
 function wheelOffset(angle) {
@@ -734,6 +807,7 @@ function lockStarWheel() {
       starWheel.pulse = 1;
       player.nitro = 100;
       player.spinCharge = 100;
+      spawnConstellationBurst(player.x, player.y, 32);
       ui.starStatus.textContent = "TRI-CONSTELLATION";
     } else {
       starWheel.pulse = .35;
@@ -854,6 +928,8 @@ function draw() {
   drawObstacles();
   rivals.forEach(r => drawCar(r.x, r.y, r.angle, r.color, false));
   drawCar(player.x, player.y, player.angle, "#f05a32", true);
+  drawVisualParticles();
+  drawPortalTransition();
   drawVignette();
   ctx.restore();
 }
@@ -1564,6 +1640,64 @@ function drawCar(x, y, angle, color, isPlayer) {
       ctx.lineTo(-22, 0); ctx.closePath();
       ctx.fill();
     }
+  }
+  ctx.restore();
+}
+
+function drawVisualParticles() {
+  glassParticles.forEach(particle => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, particle.life);
+    ctx.translate(particle.x, particle.y);
+    ctx.rotate(particle.angle);
+    ctx.fillStyle = particle.color;
+    ctx.shadowColor = particle.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(-particle.size, particle.size * .35);
+    ctx.lineTo(0, -particle.size);
+    ctx.lineTo(particle.size * .8, particle.size * .5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  constellationParticles.forEach(particle => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, particle.life * 1.8);
+    ctx.fillStyle = "#dffffa";
+    ctx.shadowColor = "#80d8d4";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawPortalTransition() {
+  if (portalTransition <= 0) return;
+  const strength = 1 - portalTransition / .7;
+  ctx.save();
+  ctx.globalAlpha = portalTransition * .7;
+  const radial = ctx.createRadialGradient(player.x, player.y, 10,
+    player.x, player.y, 220 + strength * 180);
+  radial.addColorStop(0, "rgba(220,255,249,.95)");
+  radial.addColorStop(.25, "rgba(112,209,202,.45)");
+  radial.addColorStop(.8, "rgba(38,91,94,.12)");
+  radial.addColorStop(1, "rgba(10,12,13,0)");
+  ctx.fillStyle = radial;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.translate(player.x, player.y);
+  ctx.rotate(performance.now() * .018);
+  ctx.strokeStyle = "rgba(205,255,249,.9)";
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 35 + i * 22 + strength * 80,
+      18 + i * 11 + strength * 45, i * .45, 0, Math.PI * 2);
+    ctx.stroke();
   }
   ctx.restore();
 }
