@@ -14,6 +14,13 @@ const ui = {
   bridgeStatus: document.getElementById("bridgeStatus"),
   portalStatus: document.getElementById("portalStatus"),
   portalReadout: document.getElementById("portalReadout"),
+  checkpointStatus: document.getElementById("checkpointStatus"),
+  checkpointList: [
+    document.getElementById("checkpointOne"),
+    document.getElementById("checkpointTwo"),
+    document.getElementById("checkpointThree"),
+    document.getElementById("checkpointFinish")
+  ],
   sealConstellation: document.getElementById("sealConstellation"),
   sealAssembly: document.getElementById("sealAssembly"),
   sealBridges: document.getElementById("sealBridges"),
@@ -67,6 +74,7 @@ const player = {
   angleVelocity: 0,
   spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
   polarity: "negative", polarityCharge: 100,
+  checkpointIndex: 0, portalActivated: false,
   nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
 };
 
@@ -94,6 +102,13 @@ const racingBridges = [
 const skyPortals = [
   { x: 640, y: 355, radius: 36, linkedIndex: 1, cooldown: 0, openPulse: 0 },
   { x: 880, y: 535, radius: 36, linkedIndex: 0, cooldown: 0, openPulse: 0 }
+];
+
+const levelOneCheckpoints = [
+  { x: 640, y: 150, label: "NORTH GATE" },
+  { x: 1080, y: 372, label: "GLASS ARC" },
+  { x: 640, y: 650, label: "FURNACE TURN" },
+  { x: 170, y: 372, label: "FINISH LINE" }
 ];
 
 const rivals = [
@@ -169,6 +184,7 @@ function resetRace() {
   player.speed = 0; player.angleVelocity = 0; player.nitro = 100; player.lap = 1;
   player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
   player.polarity = "negative"; player.polarityCharge = 100;
+  player.checkpointIndex = 0; player.portalActivated = false;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
   vitricEdges.forEach(edge => { edge.collected = false; });
   polarityBlocks.forEach(block => { block.collected = false; });
@@ -338,6 +354,7 @@ function update(dt) {
   });
 
   updateSkyPortals(dt);
+  updateBeginnerCheckpoints();
 
   const trackAngle = Math.atan2(player.y - track.cy, player.x - track.cx);
   const normalized = (trackAngle + Math.PI * 2) % (Math.PI * 2);
@@ -350,7 +367,6 @@ function update(dt) {
     player.checkpoints.clear();
     player.lap++;
     lapFlash = 1;
-    if (player.lap > (beginnerMode ? 2 : 3)) finishRace();
   }
 
   updateRivals(dt);
@@ -391,10 +407,31 @@ function updateSkyPortals(dt) {
       destination.cooldown = 1.2;
       destination.openPulse = 1;
       portal.openPulse = 1;
+      player.portalActivated = true;
       shake = 14;
       lapFlash = 1;
     }
   });
+}
+
+function updateBeginnerCheckpoints() {
+  if (player.checkpointIndex >= levelOneCheckpoints.length) return;
+  const checkpoint = levelOneCheckpoints[player.checkpointIndex];
+  const dx = player.x - checkpoint.x;
+  const dy = player.y - checkpoint.y;
+  if (dx * dx + dy * dy > 42 * 42) return;
+
+  if (checkpoint.label === "FINISH LINE" && !player.portalActivated) {
+    ui.guideText.textContent = "Activate an open sky portal before the finish";
+    return;
+  }
+
+  player.checkpointIndex++;
+  lapFlash = 1;
+  shake = 5;
+  if (checkpoint.label === "FINISH LINE") {
+    finishRace();
+  }
 }
 
 function updateRivals(dt) {
@@ -415,8 +452,11 @@ function finishRace() {
   player.finished = true;
   document.getElementById("finishTime").textContent = `Final time ${formatTime(raceTime)}`;
   const position = getPosition();
-  document.getElementById("finishEyebrow").textContent = position === 1 ? "QUARRY CONQUERED" : "RACE COMPLETE";
+  document.getElementById("finishEyebrow").textContent = position === 1 ? "LEVEL 1 · QUARRY CONQUERED" : "LEVEL 1 · CIRCUIT COMPLETE";
   document.getElementById("finishTitle").textContent = position === 1 ? "VICTORY" : `P${position} FINISH`;
+  document.getElementById("victoryCheckpoints").textContent =
+    `${levelOneCheckpoints.length} / ${levelOneCheckpoints.length}`;
+  document.getElementById("victoryPosition").textContent = `P${position}`;
   ui.finishOverlay.classList.remove("hidden");
 }
 
@@ -484,6 +524,10 @@ function lockStarWheel() {
 
 function updateBeginnerGuide() {
   if (!beginnerMode) return;
+  if (player.checkpointIndex < levelOneCheckpoints.length) {
+    const checkpoint = levelOneCheckpoints[player.checkpointIndex];
+    ui.guideText.textContent = `Next: ${checkpoint.label}`;
+  }
   const nextBlock = polarityBlocks.find(block => !block.collected);
   if (nextBlock) {
     ui.guideText.textContent = `Drive to the ${nextBlock.polarity === "positive" ? "+" : "−"} polarity block`;
@@ -519,6 +563,11 @@ function updateUI() {
   const position = getPosition();
   ui.position.innerHTML = `${position}<span>/4</span>`;
   ui.timer.textContent = formatTime(raceTime);
+  ui.checkpointStatus.textContent =
+    `${Math.min(player.checkpointIndex + 1, levelOneCheckpoints.length)} / ${levelOneCheckpoints.length}`;
+  ui.checkpointList.forEach((marker, i) => {
+    marker.classList.toggle("active", i < player.checkpointIndex);
+  });
   updateBeginnerGuide();
 }
 
@@ -528,6 +577,7 @@ function draw() {
 
   drawGround();
   drawTrack();
+  drawLevelOneCheckpoints();
   drawBeginnerGuideRoute();
   drawSkyPortals();
   drawRacingBridges();
@@ -563,6 +613,40 @@ function drawBeginnerGuideRoute() {
     ctx.restore();
   }
   ctx.restore();
+}
+
+function drawLevelOneCheckpoints() {
+  levelOneCheckpoints.forEach((checkpoint, i) => {
+    const active = i === player.checkpointIndex;
+    const complete = i < player.checkpointIndex;
+    ctx.save();
+    ctx.translate(checkpoint.x, checkpoint.y);
+    ctx.strokeStyle = complete ? "#77c6bd" : active ? "#ffc18a" : "#58605f";
+    ctx.shadowColor = active ? "#ff9a55" : "transparent";
+    ctx.shadowBlur = active ? 14 : 0;
+    ctx.lineWidth = active ? 4 : 2;
+    ctx.beginPath();
+    if (checkpoint.label === "FINISH LINE") {
+      ctx.moveTo(0, -42); ctx.lineTo(0, 42);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = active ? "#edf0e8" : "#6f7776";
+      for (let row = -3; row <= 3; row++) {
+        for (let col = -1; col <= 1; col++) {
+          if ((row + col) % 2 === 0) ctx.fillRect(col * 10 - 15, row * 12, 10, 12);
+        }
+      }
+    } else {
+      ctx.ellipse(0, 0, 24, 24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.rotate(performance.now() * .001);
+      ctx.beginPath();
+      ctx.moveTo(0, -32); ctx.lineTo(7, -18); ctx.lineTo(-7, -18); ctx.closePath();
+      ctx.fillStyle = active ? "#ffb16d" : ctx.strokeStyle;
+      ctx.fill();
+    }
+    ctx.restore();
+  });
 }
 
 function drawGround() {

@@ -141,6 +141,23 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
 .timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
 
+.checkpoint-panel {
+  position: absolute;
+  right: 22px;
+  top: 138px;
+  width: 190px;
+  padding: 8px 11px;
+  border-right: 2px solid #ff9a55;
+  background: rgba(10,12,13,.76);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.checkpoint-panel > span { display: block; color: #9ba8a8; font-size: 8px; letter-spacing: 1.2px; }
+.checkpoint-panel > strong { display: block; color: #ffc18a; font: 700 11px "Oxanium", sans-serif; text-align: right; }
+.checkpoint-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 7px 0; }
+.checkpoint-list i { height: 7px; border: 1px solid #5b6060; transform: skewX(-18deg); }
+.checkpoint-list i.active { border-color: #ffd0a3; background: #ff8a45; box-shadow: 0 0 9px rgba(255,138,69,.7); }
+
 .beginner-guide {
   position: absolute;
   left: 50%;
@@ -294,6 +311,10 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .overlay-card.compact { width: min(420px, calc(100% - 40px)); }
 .overlay-card h2 { margin: 10px 0 8px; font: 700 36px "Oxanium", sans-serif; letter-spacing: 2px; }
 .overlay-card p { margin: 0 0 24px; color: #adb5b5; }
+.victory-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 18px; }
+.victory-stats div { padding: 9px 5px; border: 1px solid #364142; background: rgba(8,10,11,.55); }
+.victory-stats span { display: block; color: #8f9b9b; font-size: 7px; letter-spacing: 1.5px; }
+.victory-stats strong { display: block; margin-top: 3px; color: #dff8f4; font: 700 16px "Oxanium", sans-serif; }
 .start-button {
   width: 230px;
   height: 52px;
@@ -349,6 +370,7 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
     width: min(280px, calc(100% - 40px));
   }
   .beginner-guide small { display: none; }
+  .checkpoint-panel { right: 10px; top: 128px; width: 150px; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {
