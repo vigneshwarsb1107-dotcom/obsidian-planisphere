@@ -11,6 +11,11 @@ const ui = {
   polarityStatus: document.getElementById("polarityStatus"),
   polarityCharge: document.getElementById("polarityCharge"),
   bridgeStatus: document.getElementById("bridgeStatus"),
+  portalStatus: document.getElementById("portalStatus"),
+  portalReadout: document.getElementById("portalReadout"),
+  sealConstellation: document.getElementById("sealConstellation"),
+  sealAssembly: document.getElementById("sealAssembly"),
+  sealBridges: document.getElementById("sealBridges"),
   spin: document.getElementById("spinFill"),
   assemblyLevel: document.getElementById("assemblyLevel"),
   assemblyRings: [
@@ -84,6 +89,11 @@ const racingBridges = [
   { ax: 720, ay: 470, bx: 960, by: 470, required: "negative", unlocked: false }
 ];
 
+const skyPortals = [
+  { x: 640, y: 355, radius: 36, linkedIndex: 1, cooldown: 0, openPulse: 0 },
+  { x: 880, y: 535, radius: 36, linkedIndex: 0, cooldown: 0, openPulse: 0 }
+];
+
 const rivals = [
   { x: 205, y: H / 2 - 8, angle: 0, speed: 185, lap: 1, progress: 0, color: "#d8edf0", name: "VANTA" },
   { x: 238, y: H / 2 + 47, angle: 0, speed: 175, lap: 1, progress: 0, color: "#cf4d2e", name: "CRUX" },
@@ -143,6 +153,7 @@ function resetRace() {
   vitricEdges.forEach(edge => { edge.collected = false; });
   polarityBlocks.forEach(block => { block.collected = false; });
   racingBridges.forEach(bridge => { bridge.unlocked = false; });
+  skyPortals.forEach(portal => { portal.cooldown = 0; portal.openPulse = 0; });
   starWheel.outer = 42;
   starWheel.middle = -28;
   starWheel.inner = 155;
@@ -303,6 +314,8 @@ function update(dt) {
     }
   });
 
+  updateSkyPortals(dt);
+
   const trackAngle = Math.atan2(player.y - track.cy, player.x - track.cx);
   const normalized = (trackAngle + Math.PI * 2) % (Math.PI * 2);
   player.progress = normalized / (Math.PI * 2);
@@ -319,6 +332,46 @@ function update(dt) {
 
   updateRivals(dt);
   updateUI();
+}
+
+function skyPortalConditions() {
+  const constellation = starWheel.revealed;
+  const assembly = player.assembly === 3;
+  const bridges = racingBridges.every(bridge => bridge.unlocked);
+  return { constellation, assembly, bridges, open: constellation && assembly && bridges };
+}
+
+function updateSkyPortals(dt) {
+  const conditions = skyPortalConditions();
+  const conditionCount = [conditions.constellation, conditions.assembly, conditions.bridges].filter(Boolean).length;
+
+  ui.portalStatus.textContent = conditions.open ? "OPEN" : "SEALED";
+  ui.portalReadout.textContent = `${conditionCount} / 3 CONDITIONS`;
+  ui.sealConstellation.classList.toggle("active", conditions.constellation);
+  ui.sealAssembly.classList.toggle("active", conditions.assembly);
+  ui.sealBridges.classList.toggle("active", conditions.bridges);
+
+  skyPortals.forEach(portal => {
+    portal.cooldown = Math.max(0, portal.cooldown - dt);
+    portal.openPulse = Math.max(0, portal.openPulse - dt);
+
+    if (!conditions.open || portal.cooldown > 0) return;
+    const dx = player.x - portal.x;
+    const dy = player.y - portal.y;
+    if (dx * dx + dy * dy < (portal.radius + 12) ** 2) {
+      const destination = skyPortals[portal.linkedIndex];
+      player.x = destination.x;
+      player.y = destination.y;
+      player.speed = Math.max(player.speed, 260);
+      player.nitro = 100;
+      player.spinCharge = 100;
+      destination.cooldown = 1.2;
+      destination.openPulse = 1;
+      portal.openPulse = 1;
+      shake = 14;
+      lapFlash = 1;
+    }
+  });
 }
 
 function updateRivals(dt) {
@@ -436,6 +489,7 @@ function draw() {
 
   drawGround();
   drawTrack();
+  drawSkyPortals();
   drawRacingBridges();
   drawPolarityBlocks();
   drawVitricEdges();
@@ -568,6 +622,50 @@ function drawQuarryDetails() {
     ctx.beginPath();
     ctx.moveTo(0, -12); ctx.lineTo(9, 5); ctx.lineTo(2, 12); ctx.lineTo(-8, 3); ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawSkyPortals() {
+  const conditions = skyPortalConditions();
+  skyPortals.forEach((portal, i) => {
+    ctx.save();
+    ctx.translate(portal.x, portal.y);
+    ctx.rotate(performance.now() * (i % 2 ? -.0012 : .0012));
+
+    ctx.globalAlpha = conditions.open ? 1 : .28;
+    ctx.strokeStyle = conditions.open ? "#bdfbf4" : "#697776";
+    ctx.shadowColor = conditions.open ? "#78d8d3" : "transparent";
+    ctx.shadowBlur = conditions.open ? 18 : 0;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, portal.radius, portal.radius * .72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 7]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, portal.radius - 9, (portal.radius - 9) * .72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let s = 0; s < 7; s++) {
+      const a = s / 7 * Math.PI * 2;
+      ctx.fillStyle = conditions.open ? "#cffff7" : "#596362";
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 25, Math.sin(a) * 18, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (portal.openPulse > 0) {
+      ctx.globalAlpha = portal.openPulse;
+      ctx.strokeStyle = "#effffc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, portal.radius + (1 - portal.openPulse) * 34,
+        (portal.radius + (1 - portal.openPulse) * 34) * .72, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   });
 }
@@ -923,4 +1021,5 @@ function togglePause() {
 
 updateUI();
 updateStarWheel(0);
+updateSkyPortals(0);
 requestAnimationFrame(loop);

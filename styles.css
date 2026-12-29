@@ -141,6 +141,33 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .timing span { color: #8e9898; font-size: 8px; letter-spacing: 2px; }
 .timing strong { display: block; font: 600 17px "Oxanium", sans-serif; }
 
+.sky-portal-panel {
+  position: absolute;
+  right: 22px;
+  top: 78px;
+  width: 190px;
+  padding: 9px 11px;
+  border-right: 2px solid #78abb0;
+  background: rgba(10,12,13,.76);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.sky-portal-heading { display: flex; justify-content: space-between; align-items: center; }
+.sky-portal-heading span { color: #9ba8a8; font-size: 8px; letter-spacing: 1.2px; }
+.sky-portal-heading strong { color: #b6f1ed; font: 700 8px "Oxanium", sans-serif; }
+.seal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 7px 0; }
+.seal-grid i {
+  height: 8px;
+  border: 1px solid #526164;
+  transform: rotate(45deg) scale(.65);
+}
+.seal-grid i.active {
+  border-color: #cbfff8;
+  background: #78bdb8;
+  box-shadow: 0 0 10px rgba(170,255,242,.8);
+}
+.portal-readout { color: #91a09f; font-size: 8px; letter-spacing: 1.2px; text-align: right; }
+
 .assembly-panel {
   position: absolute;
   right: 22px;
@@ -298,6 +325,7 @@ canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
   .polarity-heading span { font-size: 7px; }
   .polarity-options { grid-template-columns: 28px 1fr 28px; }
   .polarity-options button { height: 26px; }
+  .sky-portal-panel { right: 10px; top: 68px; width: 150px; }
   .controls { display: none; }
   .overlay-card h2 { font-size: 27px; }
   .touch-controls {
