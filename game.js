@@ -55,6 +55,8 @@ let shake = 0;
 let lapFlash = 0;
 let selectedLevel = 1;
 let beginnerMode = true;
+let mouseSteer = 0;
+let mouseAccelerating = false;
 
 const starWheel = {
   outer: 42,
@@ -390,10 +392,10 @@ function update(dt) {
   updateStarWheel(dt);
   if (!beginnerMode) updateLevelTwoHazards(dt);
 
-  const forward = keys.ArrowUp || keys.KeyW;
+  const forward = keys.ArrowUp || keys.KeyW || mouseAccelerating;
   const back = keys.ArrowDown || keys.KeyS;
-  const left = keys.ArrowLeft || keys.KeyA;
-  const right = keys.ArrowRight || keys.KeyD;
+  const left = keys.ArrowLeft || keys.KeyA || mouseSteer < -.15;
+  const right = keys.ArrowRight || keys.KeyD || mouseSteer > .15;
   const boosting = (keys.Space || keys.ShiftLeft) && player.nitro > 0 && player.speed > 40;
   const edgeSpinning = (keys.KeyQ || keys.KeyE) && player.spinCharge >= 18;
 
@@ -1588,7 +1590,7 @@ function loop(timestamp) {
 }
 
 window.addEventListener("keydown", e => {
-  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC","KeyR","KeyF"].includes(e.code)) e.preventDefault();
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC","KeyR","KeyF","KeyP","Enter","Escape"].includes(e.code)) e.preventDefault();
   if (e.code === "KeyZ") {
     starWheel.outer = normalizeAngle(starWheel.outer - (beginnerMode ? 6 : 14));
     if (!beginnerMode) {
@@ -1610,9 +1612,36 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyC" && !e.repeat) lockStarWheel();
   if (e.code === "KeyR" && !e.repeat) setPolarity("positive");
   if (e.code === "KeyF" && !e.repeat) setPolarity("negative");
+  if ((e.code === "Enter" || e.code === "Escape") && !e.repeat) {
+    if (state === "finished" || state === "menu") resetRace();
+  }
+  if (e.code === "KeyP" && !e.repeat) togglePause();
   keys[e.code] = true;
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+canvas.addEventListener("mousemove", event => {
+  const rect = canvas.getBoundingClientRect();
+  const localX = ((event.clientX - rect.left) / rect.width) * W;
+  mouseSteer = Math.max(-1, Math.min(1, (localX - W / 2) / (W / 2)));
+});
+canvas.addEventListener("mouseleave", () => {
+  mouseSteer = 0;
+  mouseAccelerating = false;
+  keys.Space = false;
+});
+canvas.addEventListener("mousedown", event => {
+  event.preventDefault();
+  if (event.button === 0) mouseAccelerating = true;
+  if (event.button === 1) lockStarWheel();
+  if (event.button === 2) {
+    setPolarity(player.polarity === "positive" ? "negative" : "positive");
+  }
+});
+canvas.addEventListener("mouseup", event => {
+  if (event.button === 0) mouseAccelerating = false;
+});
+canvas.addEventListener("contextmenu", event => event.preventDefault());
 
 document.querySelectorAll("[data-key]").forEach(button => {
   const key = button.dataset.key;

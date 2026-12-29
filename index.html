@@ -146,6 +146,14 @@
         <div class="bridge-status"><span id="bridgeStatus">0 / 2 BRIDGES</span></div>
       </div>
 
+      <div class="mouse-controls" aria-label="Mouse steering and pedal controls">
+        <button data-key="ArrowLeft" aria-label="Steer left">L</button>
+        <button data-key="ArrowRight" aria-label="Steer right">R</button>
+        <button class="mouse-brake" data-key="ArrowDown" aria-label="Brake">BRK</button>
+        <button class="mouse-nitro" data-key="Space" aria-label="Nitro">BOOST</button>
+        <button data-key="ArrowUp" aria-label="Accelerate">GO</button>
+      </div>
+
       <div id="countdown" class="countdown" aria-live="polite"></div>
 
       <div id="startOverlay" class="overlay">
@@ -158,7 +166,14 @@
             <button class="level-option" data-level="2">LEVEL 2 <small>EVENT HORIZON</small></button>
           </div>
           <button id="startButton" class="start-button">START ENGINE <span>→</span></button>
-          <div class="controls"><kbd>WASD</kbd><b>DRIVE</b><kbd>R/F</kbd><b>POLARITY</b><kbd>Z/X</kbd><b>OUTER</b><kbd>V/B</kbd><b>INNER</b><kbd>C</kbd><b>LOCK</b></div>
+          <div class="controls">
+            <kbd>WASD</kbd><b>DRIVE</b>
+            <kbd>R/F</kbd><b>POLARITY</b>
+            <kbd>Z/X</kbd><b>OUTER</b>
+            <kbd>V/B</kbd><b>INNER</b>
+            <kbd>C</kbd><b>LOCK</b>
+            <kbd>P/R</kbd><b>PAUSE/RESET</b>
+          </div>
         </div>
       </div>
 
