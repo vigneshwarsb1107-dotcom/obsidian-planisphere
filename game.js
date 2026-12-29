@@ -58,7 +58,10 @@ const starWheel = {
   revealed: false,
   pulse: 0,
   target: 0,
-  advancedStage: 0
+  advancedStage: 0,
+  rapidCharge: 0,
+  rapidHits: 0,
+  pulseWindow: 0
 };
 
 const track = {
@@ -122,9 +125,9 @@ const unstableBridgeSegments = [
 ];
 
 const cleavagePlanes = [
-  { x: 510, y: 360, width: 150, height: 18, angle: -.18, timer: 0, state: "stable", fragments: [] },
-  { x: 840, y: 510, width: 155, height: 18, angle: .32, timer: 1.4, state: "stable", fragments: [] },
-  { x: 1010, y: 270, width: 130, height: 18, angle: -.38, timer: 2.8, state: "stable", fragments: [] }
+  { x: 510, y: 360, width: 150, height: 18, angle: -.18, timer: 0, state: "stable", required: "positive", fragments: [] },
+  { x: 840, y: 510, width: 155, height: 18, angle: .32, timer: 1.4, state: "stable", required: "negative", fragments: [] },
+  { x: 1010, y: 270, width: 130, height: 18, angle: -.38, timer: 2.8, state: "stable", required: "positive", fragments: [] }
 ];
 
 const levelOneCheckpoints = [
@@ -288,6 +291,9 @@ function resetRace() {
   starWheel.revealed = false;
   starWheel.pulse = 0;
   starWheel.advancedStage = 0;
+  starWheel.rapidCharge = 0;
+  starWheel.rapidHits = 0;
+  starWheel.pulseWindow = 0;
   rivals.forEach((r, i) => {
     r.x = 205 + i * 32;
     r.y = (i % 2 ? H / 2 - 8 : H / 2 + 47);
@@ -416,7 +422,11 @@ function update(dt) {
         player.x = oldX;
         player.y = oldY;
         player.speed *= -.18;
-        player.nitro = Math.max(0, player.nitro - 18);
+        const polarityMatched = player.polarity === plane.required;
+        player.nitro = Math.max(0, player.nitro - (polarityMatched ? 8 : 18));
+        player.polarityCharge = Math.max(0, player.polarityCharge - (polarityMatched ? 4 : 25));
+        if (!polarityMatched) ui.guideText.textContent =
+          `Cleavage mismatch · set ${plane.required === "positive" ? "R (+)" : "F (−)"}`;
         shake = 14;
       }
     });
@@ -637,7 +647,15 @@ function wheelOffset(angle) {
 }
 
 function updateStarWheel(dt) {
-  starWheel.middle = normalizeAngle(starWheel.middle + dt * 18);
+  starWheel.pulseWindow = Math.max(0, starWheel.pulseWindow - dt);
+  if (starWheel.pulseWindow === 0) {
+    starWheel.rapidHits = Math.max(0, starWheel.rapidHits - dt * 4);
+  }
+  starWheel.rapidCharge = Math.min(100,
+    starWheel.rapidCharge + (starWheel.rapidHits > 8 ? 18 * dt : 4 * dt)
+  );
+  const rapidSpeed = !beginnerMode && starWheel.rapidCharge > 35 ? 66 : 18;
+  starWheel.middle = normalizeAngle(starWheel.middle + dt * rapidSpeed);
   starWheel.pulse = Math.max(0, starWheel.pulse - dt);
 
   const outerAligned = wheelOffset(starWheel.outer) < 14;
@@ -647,6 +665,8 @@ function updateStarWheel(dt) {
 
   if (starWheel.revealed) {
     ui.starStatus.textContent = "CONSTELLATION";
+  } else if (!beginnerMode && starWheel.rapidCharge > 70) {
+    ui.starStatus.textContent = `RAPID · ${Math.round(starWheel.rapidCharge)}%`;
   } else if (aligned) {
     ui.starStatus.textContent = "ALIGNED";
   } else {
@@ -670,7 +690,10 @@ function lockStarWheel() {
     const outerAligned = wheelOffset(starWheel.outer) < 10;
     const middleAligned = wheelOffset(starWheel.middle) < 10;
     const innerAligned = Math.abs(normalizeAngle(starWheel.inner - stage3.targetInner)) < 10;
-    if (outerAligned && middleAligned && innerAligned) {
+    const rapidAligned = starWheel.rapidCharge >= 70;
+    const polarityAligned = racingBridges.every(bridge => bridge.unlocked) &&
+      player.polarity === (starWheel.advancedStage === 3 ? "negative" : "positive");
+    if (outerAligned && middleAligned && innerAligned && rapidAligned && polarityAligned) {
       starWheel.revealed = true;
       starWheel.pulse = 1;
       player.nitro = 100;
@@ -724,7 +747,8 @@ function updateAdvancedGuide() {
   if (nextNode) {
     ui.guideText.textContent = `Activate Planisphere Node ${nextNode.stage}`;
   } else if (!starWheel.revealed) {
-    ui.guideText.textContent = "Align all rings · Lock constellation";
+    ui.guideText.textContent =
+      `Rapid rotate Z/X · match polarity · lock (${Math.round(starWheel.rapidCharge)}%)`;
   } else if (!racingBridges.every(bridge => bridge.unlocked)) {
     ui.guideText.textContent = "Match polarity to stabilize both bridges";
   } else {
@@ -850,6 +874,11 @@ function drawLevelTwoHazards() {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = plane.required === "positive" ? "#ffc18a" : "#b9f5ef";
+      ctx.font = '700 9px "Oxanium", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(plane.required === "positive" ? "+" : "−", 0, 9);
     } else {
       plane.fragments.forEach(fragment => {
         ctx.save();
@@ -1512,8 +1541,22 @@ function loop(timestamp) {
 
 window.addEventListener("keydown", e => {
   if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyQ","KeyE","KeyZ","KeyX","KeyV","KeyB","KeyC","KeyR","KeyF"].includes(e.code)) e.preventDefault();
-  if (e.code === "KeyZ") starWheel.outer = normalizeAngle(starWheel.outer - 6);
-  if (e.code === "KeyX") starWheel.outer = normalizeAngle(starWheel.outer + 6);
+  if (e.code === "KeyZ") {
+    starWheel.outer = normalizeAngle(starWheel.outer - (beginnerMode ? 6 : 14));
+    if (!beginnerMode) {
+      starWheel.rapidHits++;
+      starWheel.pulseWindow = .8;
+      starWheel.rapidCharge = Math.min(100, starWheel.rapidCharge + 7);
+    }
+  }
+  if (e.code === "KeyX") {
+    starWheel.outer = normalizeAngle(starWheel.outer + (beginnerMode ? 6 : 14));
+    if (!beginnerMode) {
+      starWheel.rapidHits++;
+      starWheel.pulseWindow = .8;
+      starWheel.rapidCharge = Math.min(100, starWheel.rapidCharge + 7);
+    }
+  }
   if (e.code === "KeyV") starWheel.inner = normalizeAngle(starWheel.inner - 6);
   if (e.code === "KeyB") starWheel.inner = normalizeAngle(starWheel.inner + 6);
   if (e.code === "KeyC" && !e.repeat) lockStarWheel();
@@ -1542,8 +1585,22 @@ document.querySelectorAll("[data-key]").forEach(button => {
 document.querySelectorAll("[data-wheel]").forEach(button => {
   button.addEventListener("click", () => {
     const action = button.dataset.wheel;
-    if (action === "outer-left") starWheel.outer = normalizeAngle(starWheel.outer - 12);
-    if (action === "outer-right") starWheel.outer = normalizeAngle(starWheel.outer + 12);
+    if (action === "outer-left") {
+      starWheel.outer = normalizeAngle(starWheel.outer - (beginnerMode ? 12 : 18));
+      if (!beginnerMode) {
+        starWheel.rapidHits++;
+        starWheel.pulseWindow = .8;
+        starWheel.rapidCharge = Math.min(100, starWheel.rapidCharge + 7);
+      }
+    }
+    if (action === "outer-right") {
+      starWheel.outer = normalizeAngle(starWheel.outer + (beginnerMode ? 12 : 18));
+      if (!beginnerMode) {
+        starWheel.rapidHits++;
+        starWheel.pulseWindow = .8;
+        starWheel.rapidCharge = Math.min(100, starWheel.rapidCharge + 7);
+      }
+    }
     if (action === "inner-left") starWheel.inner = normalizeAngle(starWheel.inner - 12);
     if (action === "inner-right") starWheel.inner = normalizeAngle(starWheel.inner + 12);
   });
