@@ -73,6 +73,10 @@
           <span>PORTAL</span>
           <strong id="hudPortal">SEALED</strong>
         </div>
+        <div class="hud-integrity">
+          <span>INTEGRITY</span>
+          <strong id="hudIntegrity">100%</strong>
+        </div>
       </div>
 
       <div class="checkpoint-panel">
@@ -197,6 +201,15 @@
             <div><span>POSITION</span><strong id="victoryPosition">P1</strong></div>
           </div>
           <button id="restartButton" class="start-button">RACE AGAIN <span>↻</span></button>
+        </div>
+      </div>
+
+      <div id="defeatOverlay" class="overlay hidden">
+        <div class="overlay-card compact">
+          <span class="eyebrow">VEHICLE DISABLED</span>
+          <h2>RACE FAILED</h2>
+          <p id="defeatReason">Obsidian integrity depleted.</p>
+          <button id="retryButton" class="start-button">RESTART <span>↻</span></button>
         </div>
       </div>
 

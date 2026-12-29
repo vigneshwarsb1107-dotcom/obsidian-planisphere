@@ -19,6 +19,7 @@ const ui = {
   hudProgressFill: document.getElementById("hudProgressFill"),
   hudObjective: document.getElementById("hudObjective"),
   hudPortal: document.getElementById("hudPortal"),
+  hudIntegrity: document.getElementById("hudIntegrity"),
   checkpointStatus: document.getElementById("checkpointStatus"),
   checkpointList: [
     document.getElementById("checkpointOne"),
@@ -40,13 +41,23 @@ const ui = {
   starStatus: document.getElementById("starStatus"),
   startOverlay: document.getElementById("startOverlay"),
   pauseOverlay: document.getElementById("pauseOverlay"),
-  finishOverlay: document.getElementById("finishOverlay")
+  finishOverlay: document.getElementById("finishOverlay"),
+  defeatOverlay: document.getElementById("defeatOverlay"),
+  defeatReason: document.getElementById("defeatReason")
 };
 
 const W = canvas.width;
 const H = canvas.height;
 const keys = {};
 let state = "menu";
+const GAME_STATES = Object.freeze({
+  MENU: "menu",
+  COUNTDOWN: "countdown",
+  RACING: "racing",
+  PAUSED: "paused",
+  VICTORY: "victory",
+  DEFEAT: "defeat"
+});
 let lastTime = 0;
 let raceTime = 0;
 let countdownTimer = 0;
@@ -97,6 +108,7 @@ const player = {
   spinCharge: 0, assembly: 1, spinPulse: 0, drifting: false,
   polarity: "negative", polarityCharge: 100,
   checkpointIndex: 0, portalActivated: false,
+  integrity: 100,
   nitro: 100, lap: 1, checkpoints: new Set(), progress: 0, finished: false
 };
 
@@ -388,6 +400,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
     player.x = oldX;
     player.y = oldY;
     player.speed *= -0.16;
+    player.integrity = Math.max(0, player.integrity - 8);
     shake = Math.max(shake, impulse);
     playCollisionSound();
     spawnGlassBurst(player.x, player.y, 10, "#9fcfc9");
@@ -402,6 +415,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
       player.speed *= -0.25;
       player.nitro = Math.max(0, player.nitro - 12);
       player.spinCharge = Math.max(0, player.spinCharge - 20);
+      player.integrity = Math.max(0, player.integrity - 12);
       shake = Math.max(shake, 12);
       playCollisionSound();
       spawnGlassBurst(player.x, player.y, 14);
@@ -416,6 +430,7 @@ function resolvePlayerCollision(oldX, oldY, impulse = 8) {
       player.y = oldY;
       player.speed *= -0.12;
       rival.speed *= 0.82;
+      player.integrity = Math.max(0, player.integrity - 6);
       shake = Math.max(shake, 9);
       playCollisionSound();
       return true;
@@ -480,6 +495,7 @@ function resetRace() {
   player.spinCharge = 0; player.assembly = 1; player.spinPulse = 0; player.drifting = false;
   player.polarity = "negative"; player.polarityCharge = 100;
   player.checkpointIndex = 0; player.portalActivated = false;
+  player.integrity = 100;
   player.checkpoints.clear(); player.progress = 0; player.finished = false;
   vitricEdges.forEach(edge => { edge.collected = false; });
   polarityBlocks.forEach(block => { block.collected = false; });
@@ -518,19 +534,21 @@ function resetRace() {
     r.progress = 0;
   });
   raceTime = 0;
-  state = "countdown";
+  state = GAME_STATES.COUNTDOWN;
   countdownValue = 3;
   countdownTimer = 0;
   ui.countdown.textContent = "3";
   ui.finishOverlay.classList.add("hidden");
   ui.pauseOverlay.classList.add("hidden");
+  ui.defeatOverlay.classList.add("hidden");
   ui.startOverlay.classList.add("hidden");
   ensureAudio();
   startMusic();
 }
 
 function update(dt) {
-  if (state === "countdown") {
+  if (state === GAME_STATES.DEFEAT || state === GAME_STATES.VICTORY) return;
+  if (state === GAME_STATES.COUNTDOWN) {
     countdownTimer += dt;
     if (countdownTimer >= 1) {
       countdownTimer -= 1;
@@ -545,9 +563,13 @@ function update(dt) {
     updateStarWheel(dt);
     return;
   }
-  if (state !== "racing") return;
+  if (state !== GAME_STATES.RACING) return;
 
   raceTime += dt * 1000;
+  if (player.integrity <= 0) {
+    defeatRace();
+    return;
+  }
   collisionSoundCooldown = Math.max(0, collisionSoundCooldown - dt);
   lapFlash = Math.max(0, lapFlash - dt);
   shake = Math.max(0, shake - dt * 20);
@@ -814,7 +836,7 @@ function updateRivals(dt) {
 }
 
 function finishRace() {
-  state = "finished";
+  state = GAME_STATES.VICTORY;
   player.finished = true;
   playTone(440, .18, "triangle", .1, 660);
   setTimeout(() => playTone(660, .22, "triangle", .09, 880), 120);
@@ -840,6 +862,16 @@ function getPosition() {
     if ((r.lap - 1 + r.progress) > (player.lap - 1 + player.progress)) position++;
   });
   return position;
+}
+
+function defeatRace(reason = "Obsidian integrity depleted.") {
+  if (state === GAME_STATES.DEFEAT || state === GAME_STATES.VICTORY) return;
+  state = GAME_STATES.DEFEAT;
+  player.speed = 0;
+  ui.defeatReason.textContent = reason;
+  ui.defeatOverlay.classList.remove("hidden");
+  playNoise(.28, .13);
+  playTone(110, .45, "sawtooth", .07, 42);
 }
 
 function normalizeAngle(angle) {
@@ -973,6 +1005,7 @@ function updateAdvancedGuide() {
 
 function updateRaceHud() {
   ui.hudLevel.textContent = String(selectedLevel).padStart(2, "0");
+  ui.hudIntegrity.textContent = `${Math.max(0, Math.round(player.integrity))}%`;
 
   const lapCount = beginnerMode ? 2 : 3;
   const lapProgress = Math.max(0, Math.min(1, player.progress));
@@ -1852,7 +1885,9 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyR" && !e.repeat) setPolarity("positive");
   if (e.code === "KeyF" && !e.repeat) setPolarity("negative");
   if ((e.code === "Enter" || e.code === "Escape") && !e.repeat) {
-    if (state === "finished" || state === "menu") resetRace();
+    if (state === GAME_STATES.VICTORY ||
+      state === GAME_STATES.DEFEAT ||
+      state === GAME_STATES.MENU) resetRace();
   }
   if (e.code === "KeyP" && !e.repeat) togglePause();
   keys[e.code] = true;
@@ -1929,6 +1964,7 @@ document.querySelectorAll("[data-polarity]").forEach(button => {
 
 document.getElementById("startButton").addEventListener("click", resetRace);
 document.getElementById("restartButton").addEventListener("click", resetRace);
+document.getElementById("retryButton").addEventListener("click", resetRace);
 document.getElementById("pauseButton").addEventListener("click", togglePause);
 document.getElementById("resumeButton").addEventListener("click", togglePause);
 document.getElementById("audioButton").addEventListener("click", () => {
@@ -1959,11 +1995,11 @@ document.getElementById("levelButton").addEventListener("click", () => {
 });
 
 function togglePause() {
-  if (state === "racing" || state === "countdown") {
-    state = "paused";
+  if (state === GAME_STATES.RACING || state === GAME_STATES.COUNTDOWN) {
+    state = GAME_STATES.PAUSED;
     ui.pauseOverlay.classList.remove("hidden");
-  } else if (state === "paused") {
-    state = "racing";
+  } else if (state === GAME_STATES.PAUSED) {
+    state = GAME_STATES.RACING;
     ui.pauseOverlay.classList.add("hidden");
   }
 }
